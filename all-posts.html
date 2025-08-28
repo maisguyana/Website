@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>All Community Posts</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root { --bg:#f6f8fb; --card:#fff; --ink:#0f172a; --muted:#6b7280; --accent:#006a4e; --radius:16px; } /* Updated accent to bottle green */
+    html,body { margin:0; font-family: system-ui, Arial, sans-serif; background: var(--bg); color: var(--ink); }
+    .wrap { max-width: 1100px; margin: 24px auto; padding: 16px; display:grid; grid-template-columns: 1fr; gap: 16px; }
+    .headerRow { display:flex; gap:12px; align-items:center; justify-content: space-between; flex-wrap: wrap; }
+    .headerRow h1 { margin:0; font-size:1.35rem; }
+
+    .actions { display:flex; gap:10px; align-items:center; flex-wrap: wrap; }
+    .btn {
+      appearance:none;
+      border:1px solid var(--accent);
+      color:#fff;
+      background:var(--accent);
+      padding:10px 14px;
+      border-radius:10px;
+      font-weight:700;
+      cursor:pointer;
+    }
+    .btn:hover {
+      background:#005940; /* darker bottle green */
+      border-color:#005940;
+    }
+
+    .filters { display:flex; gap:10px; align-items:center; flex-wrap: wrap; }
+    .input, .select {
+      padding:10px 12px; border:1px solid #cbd5e1; border-radius:10px; font-size:1rem; background:#fff;
+    }
+    .input { min-width: 220px; }
+
+    .grid {
+      display:grid; gap:16px;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    }
+    .card {
+      background: var(--card); border-radius: var(--radius); box-shadow: 0 8px 22px rgba(0,0,0,.06);
+      padding: 16px; cursor: pointer; transition: transform .18s ease, box-shadow .18s ease;
+      border: 1px solid #e5e7eb;
+    }
+    .card:hover { transform: translateY(-4px); box-shadow: 0 16px 36px rgba(0,0,0,.12); }
+    .title { font-weight:800; margin:0 0 6px; }
+    .meta { color: var(--muted); font-size:.9rem; margin-bottom:8px; }
+    .snippet { color:#111827; line-height:1.35; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+    .empty { color: var(--muted); text-align:center; padding:28px 0; }
+
+    /* Detail drawer */
+    .drawer {
+      position: fixed; inset: 0 0 0 auto; width: min(560px, 92vw); background: #fff; box-shadow: -8px 0 30px rgba(0,0,0,.18);
+      transform: translateX(100%); transition: transform .25s ease; z-index: 40; display:flex; flex-direction: column;
+    }
+    .drawer.open { transform: translateX(0%); }
+    .drawerHeader { padding: 16px 18px; border-bottom:1px solid #e5e7eb; display:flex; gap:10px; align-items:center; justify-content: space-between; }
+    .drawerBody   { padding: 18px; overflow:auto; }
+    .close { border:0; background:#f3f4f6; padding:8px 12px; border-radius:8px; cursor:pointer; }
+    .postTitle { font-size:1.2rem; font-weight:800; margin:0 0 6px; }
+    .postMeta { color: var(--muted); font-size:.9rem; margin-bottom:12px; }
+    .postBody { white-space: pre-wrap; line-height:1.45; margin-bottom:18px; }
+
+    .commentBox label { display:block; font-weight:700; margin:14px 0 6px; }
+    .commentBox textarea, .commentBox input {
+      width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:10px; font-size:1rem; box-sizing: border-box; background:#fff;
+    }
+    .commentBox textarea { min-height:100px; resize: vertical; }
+    .comment { border:1px solid #e5e7eb; border-radius:12px; padding:12px; margin:10px 0; background:#fafafa; }
+    .comment .meta { font-size:.85rem; color:#6b7280; margin:0 0 6px; }
+    .save {
+      background: var(--accent);
+      color:#fff;
+      border:0;
+      padding:10px 14px;
+      border-radius:10px;
+      cursor:pointer;
+      font-weight:800;
+    }
+    .save:hover {
+      background:#005940;
+    }
+    .msg { min-height:1.2em; margin-top:8px; color:#b00020; }
+    .ok { color:#0f766e; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="headerRow">
+      <h1>All community posts</h1>
+      <div class="actions">
+        <button class="btn" id="toCreate">Create a post</button>
+        <button class="btn" id="refresh">Refresh</button>
+      </div>
+    </div>
+
+    <!-- New: search + sort controls -->
+    <div class="filters">
+      <input id="search" class="input" type="text" placeholder="Search posts by title…" />
+      <label for="sort" style="font-weight:600;">Sort by</label>
+      <select id="sort" class="select">
+        <option value="recent" selected>Most recent</option>
+        <option value="title_az">Title (A–Z)</option>
+        <option value="title_za">Title (Z–A)</option>
+      </select>
+    </div>
+
+    <div id="list" class="grid" role="list"></div>
+    <div id="empty" class="empty" style="display:none;">No posts match your filters.</div>
+  </div>
+
+  <!-- Drawer for viewing a single post + comments -->
+  <aside id="drawer" class="drawer" aria-hidden="true">
+    <div class="drawerHeader">
+      <strong>Post details</strong>
+      <button class="close" id="closeDrawer">Close</button>
+    </div>
+    <div class="drawerBody">
+      <h2 id="dTitle" class="postTitle"></h2>
+      <div id="dMeta" class="postMeta"></div>
+      <div id="dBody" class="postBody"></div>
+
+      <section class="commentBox">
+        <h3 style="margin:8px 0 0;">Add a comment</h3>
+        <label for="comment">Comment (max 600 chars)</label>
+        <textarea id="comment" maxlength="600" placeholder="Write your comment..."></textarea>
+        <div style="margin-top:10px; display:flex; gap:8px; align-items:center;">
+          <button class="save" id="saveComment">Post comment</button>
+          <span id="cMsg" class="msg" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <section style="margin-top:14px;">
+        <h3 style="margin:0 0 8px;">Comments</h3>
+        <div id="comments"></div>
+      </section>
+    </div>
+  </aside>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import {
+      getAuth, onAuthStateChanged, setPersistence, browserLocalPersistence
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import {
+      getFirestore, collection, query, orderBy, onSnapshot, doc, getDoc, addDoc, serverTimestamp, updateDoc, increment
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA41d1Gg3t5CSQ1zUp600Wu3Us0_y38dDY",
+      authDomain: "maisguyana-e4eed.firebaseapp.com",
+      databaseURL: "https://maisguyana-e4eed.firebaseio.com",
+      projectId: "maisguyana-e4eed",
+      storageBucket: "maisguyana-e4eed.firebasestorage.app",
+      messagingSenderId: "205024373259",
+      appId: "1:205024373259:web:4a68c0971488f90773750e"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db   = getFirestore(app);
+    await setPersistence(auth, browserLocalPersistence);
+
+    const $ = (s) => document.querySelector(s);
+    const listEl = $("#list");
+    const emptyEl = $("#empty");
+    const searchEl = $("#search");
+    const sortEl = $("#sort");
+
+    onAuthStateChanged(auth, (user) => {
+      if (!user) {
+        try { window.top.location.href = "index.html"; } catch {}
+      }
+    });
+
+    const goCreate = () => {
+      try {
+        const frame = window.top?.document?.querySelector('.content-iframe');
+        if (frame) { frame.src = "forum.html"; return; }
+      } catch {}
+      window.location.href = "forum.html";
+    };
+    $("#toCreate").addEventListener("click", goCreate);
+    $("#refresh").addEventListener("click", () => location.reload());
+
+    let allPosts = [];
+    const postsQ = query(collection(db, "forum_posts"), orderBy("createdAt", "desc"));
+    onSnapshot(postsQ, (snap) => {
+      allPosts = [];
+      snap.forEach((d) => allPosts.push({ id: d.id, ...d.data() }));
+      render();
+    });
+
+    searchEl.addEventListener("input", render);
+    sortEl.addEventListener("change", render);
+
+    function render() {
+      const q = (searchEl.value || "").trim().toLowerCase();
+      const mode = sortEl.value;
+      let view = allPosts.filter(p => (p.title || "").toLowerCase().includes(q));
+
+      if (mode === "recent") {
+        view.sort((a,b) => ts(b) - ts(a));
+      } else if (mode === "title_az") {
+        view.sort((a,b) => (a.title || "").localeCompare(b.title || "", undefined, { sensitivity: 'base' }));
+      } else if (mode === "title_za") {
+        view.sort((a,b) => (b.title || "").localeCompare(a.title || "", undefined, { sensitivity: 'base' }));
+      }
+
+      listEl.innerHTML = "";
+      if (!view.length) {
+        emptyEl.style.display = "block";
+        return;
+      }
+      emptyEl.style.display = "none";
+
+      view.forEach((data) => {
+        const card = document.createElement("article");
+        card.className = "card";
+        card.setAttribute("role", "listitem");
+        card.innerHTML = `
+          <h3 class="title">${escapeHTML(data.title || "Untitled")}</h3>
+          <div class="meta">
+            ${fmtDate(toDate(data.createdAt))}
+            ${data.commentsCount ? " · " + data.commentsCount + " comment" + (data.commentsCount===1?"":"s") : ""}
+          </div>
+          <div class="snippet">${escapeHTML((data.body || "").slice(0, 220))}${(data.body||"").length>220?"…":""}</div>
+        `;
+        card.addEventListener("click", () => openDrawer(data.id));
+        listEl.appendChild(card);
+      });
+    }
+
+    const drawer = $("#drawer");
+    const closeDrawerBtn = $("#closeDrawer");
+    let currentPostId = null;
+
+    closeDrawerBtn.addEventListener("click", () => {
+      drawer.classList.remove("open");
+      drawer.setAttribute("aria-hidden","true");
+      currentPostId = null;
+      $("#comments").innerHTML = "";
+      $("#comment").value = "";
+      $("#cMsg").textContent = "";
+    });
+
+    async function openDrawer(postId) {
+      currentPostId = postId;
+      $("#dTitle").textContent = "Loading…";
+      $("#dMeta").textContent = "";
+      $("#dBody").textContent = "";
+
+      drawer.classList.add("open");
+      drawer.setAttribute("aria-hidden","false");
+
+      const ref = doc(db, "forum_posts", postId);
+      const snap = await getDoc(ref);
+      const data = snap.data();
+      $("#dTitle").textContent = data?.title || "Untitled";
+      $("#dMeta").textContent  = `${fmtDate(toDate(data?.createdAt))}${data?.authorEmail? " · " + data.authorEmail : ""}`;
+      $("#dBody").textContent  = data?.body || "";
+
+      loadComments(postId);
+    }
+
+    import { collection as coll, query as q, orderBy as ob, onSnapshot as watch, addDoc as add } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    let commentsUnsub = null;
+    function loadComments(postId) {
+      if (commentsUnsub) { commentsUnsub(); commentsUnsub = null; }
+      const cQ = q(coll(db, "forum_posts", postId, "comments"), ob("createdAt","asc"));
+      commentsUnsub = watch(cQ, (snap) => {
+        const box = $("#comments");
+        box.innerHTML = "";
+        if (snap.empty) {
+          box.innerHTML = `<div class="comment"><div class="meta">No comments yet.</div></div>`;
+          return;
+        }
+        snap.forEach((d) => {
+          const c = d.data();
+          const el = document.createElement("div");
+          el.className = "comment";
+          el.innerHTML = `
+            <div class="meta">${fmtDate(toDate(c.createdAt))}${c.authorEmail ? " · " + escapeHTML(c.authorEmail) : ""}</div>
+            <div>${escapeHTML(c.text || "")}</div>
+          `;
+          $("#comments").appendChild(el);
+        });
+      });
+    }
+
+    $("#saveComment").addEventListener("click", async () => {
+      const cMsg = $("#cMsg");
+      cMsg.textContent = "";
+      const user = auth.currentUser;
+      if (!user) { cMsg.textContent = "You must be signed in to comment."; return; }
+      const text = ($("#comment").value || "").trim();
+      if (!text) { cMsg.textContent = "Please write a comment first."; return; }
+      if (text.length > 600) { cMsg.textContent = "Comment must be 600 characters or fewer."; return; }
+
+      try {
+        await addDoc(collection(db, "forum_posts", currentPostId, "comments"), {
+          text,
+          authorUid: user.uid,
+          authorEmail: user.email || null,
+          createdAt: serverTimestamp()
+        });
+        await updateDoc(doc(db, "forum_posts", currentPostId), { commentsCount: increment(1) });
+        $("#comment").value = "";
+        cMsg.classList.add("ok");
+        cMsg.textContent = "Comment posted.";
+      } catch (e) {
+        console.error(e);
+        cMsg.textContent = "Failed to post comment. Please try again.";
+      }
+    });
+
+    function toDate(ts) {
+      return ts?.toDate?.() ? ts.toDate() : (ts instanceof Date ? ts : null);
+    }
+    function fmtDate(d) {
+      if (!d) return "just now";
+      return d.toLocaleString();
+    }
+    function escapeHTML(s) {
+      return (s||"").replace(/[&<>"']/g, (m) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+    function ts(p) {
+      const d = toDate(p?.createdAt);
+      return d ? d.getTime() : 0;
+    }
+  </script>
+</body>
+</html>

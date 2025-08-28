@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>MAIS — Home</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <style>
+    :root{
+      --panel: #0f1730; --panel-2: #0b1329; --border: rgba(255,255,255,.08);
+      --text: #e8ecf1; --muted: #a8b0c2; --accent: #9ee6a8; --accent-2:#006a4e;
+      --card-bg: linear-gradient(160deg, var(--panel), var(--panel-2));
+      --ui-zoom: 1;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; padding:18px;
+      background: radial-gradient(1200px 600px at 15% 10%, #1c2540 0%, #0a0f1e 50%, #070a14 100%);
+      color: var(--text); font:16px/1.5 system-ui, Segoe UI, Roboto, Arial, sans-serif;
+    }
+    .scaler{
+      transform: scale(var(--ui-zoom));
+      transform-origin: top center;
+      width: calc(100% / var(--ui-zoom));
+      overflow-x: clip;
+    }
+    .wrap{ max-width:1200px; margin:0 auto; }
+
+    .hero{
+      margin: 8px auto 22px;
+      border:1px solid var(--border);
+      border-radius: 22px;
+      padding: 20px 18px;
+      background: var(--card-bg);
+      box-shadow: 0 8px 30px rgba(0,0,0,.35);
+    }
+    .hero h1{
+      margin:0 0 8px; letter-spacing: 1.2px; font-weight: 900;
+      font-size: clamp(1.2rem, 1rem + 2vw, 2rem);
+    }
+    .hero p{ margin: 6px 0; color: var(--muted); font-size: 1.02rem; }
+    .hero .big{
+      margin-top: 10px; color:#dfe6f5; font-size: clamp(1rem, .95rem + .6vw, 1.2rem);
+      line-height: 1.5;
+    }
+    .thanks{ margin-top:10px; color:#cfe7d6 }
+
+    .cta-row{ display:flex; gap:10px; flex-wrap:wrap; margin: 10px 0 12px; align-items:center }
+    .btn-blue{
+      appearance:none; border:1px solid rgba(255,255,255,.35); border-radius:12px;
+      padding:10px 16px; font-weight:800; cursor:pointer;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color:#fff; box-shadow:0 10px 26px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.25);
+    }
+    .btn-blue:hover{ transform:translateY(-1px); box-shadow:0 14px 34px rgba(0,0,0,.22) }
+
+    .admin-tools{ display:none; gap:10px; align-items:center; flex-wrap:wrap }
+    .btn-admin{
+      appearance:none; border:1px solid rgba(255,255,255,.35); border-radius:12px;
+      padding:10px 16px; font-weight:800; cursor:pointer;
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      color:#fff; box-shadow:0 10px 26px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.25);
+    }
+    .btn-admin[disabled]{ opacity:.6; cursor:not-allowed }
+    #rebuildStatus{ color: var(--muted); font-size:.93rem }
+
+    .display-controls{
+      display:none; gap:12px; align-items:center; flex-wrap:wrap; margin: 4px 0 18px;
+      color:#d7f2db; font-size:.95rem;
+    }
+    .display-controls input[type="range"]{
+      width: 220px; accent-color: var(--accent-2);
+    }
+    @media (max-width: 768px){
+      .display-controls{ display:flex; }
+    }
+
+    .grid{
+      display:grid; gap:18px;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    }
+    .card{
+      position:relative; border:1px solid var(--border);
+      background: var(--card-bg);
+      border-radius:20px; padding:16px 16px 12px;
+      box-shadow: 0 8px 30px rgba(0,0,0,.35);
+    }
+    .card header{
+      display:flex; justify-content:space-between; align-items:center; gap:10px;
+      padding: 2px 2px 10px;
+    }
+    .title{ font-weight:800; display:flex; align-items:center; gap:10px; }
+    .pill{ font-size:.72rem; color:#0e141b; background: var(--accent); padding:.25rem .55rem; border-radius:999px; font-weight:700; }
+    .meta{ color: var(--muted); font-size:.93rem; }
+
+    .chart-wrap{
+      position:relative; background: linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,0));
+      border-radius:14px; padding:10px; border:1px solid var(--border);
+      min-height:320px; height:380px; overflow:hidden;
+    }
+    canvas{ width:100%; height:100%; }
+
+    .legend{
+      display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; color:var(--muted); font-size:.9rem;
+    }
+    .swatch{ width:10px; height:10px; border-radius:2px; display:inline-block; margin-right:6px; vertical-align:middle; }
+
+    .note{ margin-top: 16px; color: var(--muted); font-size:.92rem; }
+  </style>
+</head>
+<body>
+  <div class="scaler" id="scaler">
+    <div class="wrap">
+      <div class="hero">
+        <h1>YOUR MAIS DASHBOARD</h1>
+        <p class="big"><strong>Welcome to Guyana's Market Access Information System!</strong><br/>
+        We are the 'breadbasket' of the Caribbean.<br/>
+        Connect, grow, and thrive in your agricultural community.</p>
+        <p class="thanks">Thank you for signing up and providing the service.</p>
+      </div>
+
+      <div class="cta-row">
+        <button class="btn-blue" id="goMarket">Visit the Marketplace</button>
+        <div class="admin-tools" id="adminTools">
+          <button class="btn-admin" id="rebuildBtn" type="button">Rebuild Metrics (Admin)</button>
+          <span id="rebuildStatus">Hidden for non-admins.</span>
+        </div>
+      </div>
+
+      <div class="display-controls">
+        <label for="zoomRange">Page zoom</label>
+        <input id="zoomRange" type="range" min="0.85" max="1.25" step="0.01" value="1.00" />
+      </div>
+
+      <div class="grid">
+        <article class="card">
+          <header>
+            <div class="title"><span class="pill">Live</span>Commodity Distribution</div>
+            <div class="meta" id="metaCommodity">—</div>
+          </header>
+          <section class="chart-wrap">
+            <canvas id="pieCommodity" aria-label="Commodity Distribution Pie"></canvas>
+          </section>
+          <div id="legendCommodity" class="legend"></div>
+        </article>
+
+        <article class="card">
+          <header>
+            <div class="title"><span class="pill">Live</span>Listings by Status</div>
+            <div class="meta" id="metaStatus">—</div>
+          </header>
+          <section class="chart-wrap">
+            <canvas id="pieStatus" aria-label="Listings by Status Pie"></canvas>
+          </section>
+          <div id="legendStatus" class="legend"></div>
+        </article>
+
+        <article class="card">
+          <header>
+            <div class="title"><span class="pill">Live</span>Listings by Region</div>
+            <div class="meta" id="metaRegion">—</div>
+          </header>
+          <section class="chart-wrap">
+            <canvas id="barRegion" aria-label="Listings by Region Bar"></canvas>
+          </section>
+        </article>
+
+        <article class="card">
+          <header>
+            <div class="title"><span class="pill">Live</span>Average Price per Commodity</div>
+            <div class="meta" id="metaPrice">—</div>
+          </header>
+          <section class="chart-wrap">
+            <canvas id="barPrice" aria-label="Average Price per Commodity Bar"></canvas>
+          </section>
+        </article>
+      </div>
+
+      <p class="note" id="dataNote">If metrics collections are empty, the charts fall back to scanning <code>CommodityListings</code>. Seeding + Cloud Functions keep metrics up-to-date automatically.</p>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3"></script>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getFirestore, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { getAuth, onAuthStateChanged, getIdToken, getIdTokenResult } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA41d1Gg3t5CSQ1zUp600Wu3Us0_y38dDY",
+      authDomain: "maisguyana-e4eed.firebaseapp.com",
+      databaseURL: "https://maisguyana-e4eed.firebaseio.com",
+      projectId: "maisguyana-e4eed",
+      storageBucket: "maisguyana-e4eed.firebasestorage.app",
+      messagingSenderId: "205024373259",
+      appId: "1:205024373259:web:4a68c0971488f90773750e"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db  = getFirestore(app);
+    const auth= getAuth(app);
+
+    window.addEventListener('load', () => {
+      onAuthStateChanged(auth, async (user) => {
+        if (!user) { window.top.location.href = "index.html"; return; }
+        await setupAdminControls(user);
+        await main();
+      });
+    });
+
+    const zoomRange = document.getElementById('zoomRange');
+    function applyZoom(v){ document.documentElement.style.setProperty('--ui-zoom', v); }
+    zoomRange?.addEventListener('input', e => applyZoom(e.target.value));
+
+    document.getElementById('goMarket')?.addEventListener('click', () => {
+      window.location.href = 'marketplace.html';
+    });
+
+    const ADMIN_EMAILS = ["admin@example.com"];
+    const FUNCTIONS_REGION = "us-central1";
+    const FUNCTION_URL = `https://${FUNCTIONS_REGION}-${firebaseConfig.projectId}.cloudfunctions.net/rebuildMetrics`;
+
+    async function setupAdminControls(user){
+      const tools = document.getElementById('adminTools');
+      const btn   = document.getElementById('rebuildBtn');
+      const stat  = document.getElementById('rebuildStatus');
+
+      let isAdmin = false;
+      try{
+        const res = await getIdTokenResult(user, true);
+        isAdmin = !!res.claims?.admin;
+      }catch(_){}
+
+      if (!isAdmin && ADMIN_EMAILS.includes((user.email||"").toLowerCase())) isAdmin = true;
+
+      if (!isAdmin){ tools.style.display = "none"; return; }
+      tools.style.display = "flex"; stat.textContent = "Ready.";
+
+      btn.addEventListener('click', async () => {
+        btn.disabled = true; stat.textContent = "Rebuilding metrics…";
+        try{
+          const token = await getIdToken(user, true);
+          const resp = await fetch(FUNCTION_URL, {
+            method: "POST",
+            headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ reason: "manual-rebuild" })
+          });
+          if (!resp.ok) throw new Error(await resp.text());
+          stat.textContent = "Rebuild complete. Refreshing charts…";
+          await main(true);
+          stat.textContent = "Done.";
+        }catch(e){ console.error(e); stat.textContent = "Rebuild failed. Check logs."; }
+        finally{ btn.disabled = false; }
+      });
+    }
+
+    const COLORS = ["#8ecae6","#219ebc","#023047","#ffb703","#fb8500","#84cc16","#14b8a6","#f97316","#a78bfa","#ef4444","#22c55e","#eab308","#0ea5e9","#f43f5e"];
+    const pick = (i)=> COLORS[i % COLORS.length];
+    const pretty = (n)=> Number.isFinite(n) ? n.toLocaleString() : "—";
+
+    async function fetchMetrics(){
+      const readColl = async (name)=>{
+        const out=[]; const s=await getDocs(collection(db,name));
+        s.forEach(d=>out.push({id:d.id,...d.data()})); return out;
+      };
+      const [mc,ms,mr,mp] = await Promise.all([
+        readColl('metrics_commodityCounts'),
+        readColl('metrics_statusCounts'),
+        readColl('metrics_regionCounts'),
+        readColl('metrics_avgPrices'),
+      ]);
+      return {mc,ms,mr,mp};
+    }
+
+    async function fetchListings(){
+      let items=[];
+      for (const name of ['CommodityListings','commodityListings']){
+        const snap = await getDocs(collection(db,name)).catch(()=>null);
+        if (snap && !snap.empty){ snap.forEach(d=>items.push({id:d.id,...d.data()})); if(items.length) break; }
+      }
+      return items;
+    }
+    const norm = {
+      commodity:x=> (x.Vegetables??x.Vegetable??x.Commodity??x.Name??x.Item??'').toString().trim()||'Unknown',
+      status:x=>{const s=(x.Status??x.status??'').toString().trim();return new Set(['Available','Pending','Pre-Order','Sold','Delivered']).has(s)?s:(s?'Other':'Other')},
+      region:x=>{const r=(x.Region??x.region??x.RegionId??x.RegionNumber??'').toString(); if(/^\d+$/.test(r)) return +r; const m=/(\d+)/.exec(r); return m?+m[1]:null;},
+      price:x=>{const p=Number(x.Price??x.price??x.Amount??x.amount); return Number.isFinite(p)?p:null;}
+    };
+
+    function aggregateFromListings(list){
+      const comod=new Map(), stat=new Map([['Available',0],['Pending',0],['Pre-Order',0],['Sold',0],['Delivered',0],['Other',0]]);
+      const regions=Array.from({length:10},(_,i)=>({label:`Region ${i+1}`,value:0}));
+      const sums=new Map(), counts=new Map();
+      for(const x of list){
+        const c=norm.commodity(x), s=norm.status(x), r=norm.region(x), p=norm.price(x);
+        comod.set(c,(comod.get(c)||0)+1);
+        stat.set(s,(stat.get(s)||0)+1);
+        if(r&&r>=1&&r<=10) regions[r-1].value++;
+        if(p!=null){ sums.set(c,(sums.get(c)||0)+p); counts.set(c,(counts.get(c)||0)+1); }
+      }
+      const pieCommodity={labels:[...comod.keys()], data:[...comod.values()]};
+      const pieStatus={labels:[...stat.keys()], data:[...stat.values()]};
+      const barRegion={labels:regions.map(x=>x.label), data:regions.map(x=>x.value)};
+      const priceLabels=[...new Set([...sums.keys(),...counts.keys()])];
+      const barPrice={labels:priceLabels, data:priceLabels.map(k=> (counts.get(k)||0)?(sums.get(k)||0)/(counts.get(k)||1):0)};
+      return {pieCommodity,pieStatus,barRegion,barPrice};
+    }
+    function fromMetrics({mc,ms,mr,mp}){
+      const pieCommodity={labels:mc.map(d=>d.id),data:mc.map(d=>+d.count||0)};
+      const pieStatus   ={labels:ms.map(d=>d.id),data:ms.map(d=>+d.count||0)};
+      const barRegion   ={labels:Array.from({length:10},(_,i)=>`Region ${i+1}`),data:Array.from({length:10},(_,i)=>{const doc=mr.find(x=>String(x.id)===String(i+1));return +doc?.count||0;})};
+      const barPrice    ={labels:mp.map(d=>d.id),data:mp.map(d=>{const sum=+d.sum||0,cnt=+d.count||0;return cnt?sum/cnt:0;})};
+      return {pieCommodity,pieStatus,barRegion,barPrice};
+    }
+
+    let charts={};
+    function destroyCharts(){ for(const k of Object.keys(charts)){ try{charts[k].destroy()}catch{}} charts={}; }
+    function makePie(ctx,labels,data){
+      return new Chart(ctx,{type:'pie',data:{labels,datasets:[{data,backgroundColor:labels.map((_,i)=>COLORS[i%COLORS.length]),borderColor:"#0f172a",borderWidth:1}]},
+        options:{plugins:{legend:{position:'bottom',labels:{color:'#dfe6f5'}},tooltip:{callbacks:{label:(c)=>`${c.label}: ${pretty(c.raw)}`}}}}});
+    }
+    function makeBar(ctx,labels,data,label){
+      return new Chart(ctx,{type:'bar',data:{labels,datasets:[{label,data,backgroundColor:labels.map((_,i)=>COLORS[i%COLORS.length])}]},
+        options:{scales:{x:{ticks:{color:'#c8d0e3'},grid:{color:'rgba(255,255,255,.06)'}},y:{ticks:{color:'#c8d0e3'},grid:{color:'rgba(255,255,255,.06)'},beginAtZero:true}},
+        plugins:{legend:{display:!!label,labels:{color:'#dfe6f5'}},tooltip:{callbacks:{label:(c)=>`${label||'Value'}: ${pretty(c.raw)}`}}}}});
+    }
+    function setMeta(el,labels,data){ const total=(data||[]).reduce((a,b)=>a+b,0); el.textContent = labels.length?`${labels.length} categories • ${pretty(total)} total`:"—"; }
+    function setLegend(el,labels){ el.innerHTML = labels.map((t,i)=>`<span><span class="swatch" style="background:${COLORS[i%COLORS.length]}"></span>${t}</span>`).join(" "); }
+
+    async function main(forceMetrics=false){
+      destroyCharts();
+      let aggr;
+      if(!forceMetrics){
+        const metrics = await fetchMetrics();
+        const has = (metrics.mc.length + metrics.ms.length + metrics.mr.length + metrics.mp.length) > 0;
+        if(has){ aggr = fromMetrics(metrics); document.getElementById('dataNote').textContent='Using metrics collections for fast loading.'; }
+        else   { const list=await fetchListings(); aggr=aggregateFromListings(list); document.getElementById('dataNote').innerHTML='Metrics empty; scanned <code>CommodityListings</code>.'; }
+      }else{
+        const metrics = await fetchMetrics(); aggr = fromMetrics(metrics);
+        document.getElementById('dataNote').textContent='Using metrics collections for fast loading.';
+      }
+
+      charts.pieCommodity = makePie(document.getElementById('pieCommodity'), aggr.pieCommodity.labels, aggr.pieCommodity.data);
+      charts.pieStatus    = makePie(document.getElementById('pieStatus'),    aggr.pieStatus.labels,    aggr.pieStatus.data);
+      charts.barRegion    = makeBar(document.getElementById('barRegion'),    aggr.barRegion.labels,    aggr.barRegion.data, "Listings");
+      charts.barPrice     = makeBar(document.getElementById('barPrice'),     aggr.barPrice.labels,     aggr.barPrice.data,  "Average Price (GYD)");
+
+      setLegend(document.getElementById('legendCommodity'), aggr.pieCommodity.labels);
+      setLegend(document.getElementById('legendStatus'),    aggr.pieStatus.labels);
+
+      setMeta(document.getElementById('metaCommodity'), aggr.pieCommodity.labels, aggr.pieCommodity.data);
+      setMeta(document.getElementById('metaStatus'),    aggr.pieStatus.labels,    aggr.pieStatus.data);
+      document.getElementById('metaRegion').textContent = `${aggr.barRegion.labels.length} regions • ${pretty(aggr.barRegion.data.reduce((a,b)=>a+b,0))} listings`;
+      const avg = aggr.barPrice.data.filter(Number.isFinite);
+      document.getElementById('metaPrice').textContent = avg.length ? `Across ${aggr.barPrice.labels.length} commodities • avg GYD ${pretty(Math.round(avg.reduce((a,b)=>a+b,0)/avg.length))}` : "—";
+    }
+  </script>
+</body>
+</html>

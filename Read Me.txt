@@ -1,0 +1,105 @@
+Firestore data model expectations
+
+users/{auth.uid}
+Required fields:
+UID (string), UserType (e.g., "Admin" or "Customer"), FName, LName, Email, "Telephone Number", Region, "Farm Details", TransportationOption, Status, Approved (boolean).
+
+The admin’s user doc should contain UID: "UID000001" and/or UserType: "Admin".
+(If your admin’s real auth.uid is different, keep UID:"UID000001" in the doc; the guard recognizes either UID=="UID000001" or UserType=="Admin".)
+
+If you want admin to be matched strictly by UID=="UID000001", I can change the check accordingly.
+
+
+--------------------------------------
+
+(Recommended) Firestore Security Rules (starter)
+
+Lock down reads/writes and allow admin to approve users and manage data. This is a starter; tailor to your needs.
+----------------------------------------
+
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+
+    // Load current user's profile doc
+    function myUserDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isApproved() {
+      return signedIn() && (myUserDoc().data.Approved == true);
+    }
+
+    function isAdmin() {
+      // admin if UID field equals "UID000001" OR UserType == "Admin"
+      return signedIn() && (
+        myUserDoc().data.UID == "UID000001" ||
+        myUserDoc().data.UserType == "Admin"
+      );
+    }
+
+    // --- Users collection ---
+    match /users/{uid} {
+      allow read: if isApproved() || isAdmin(); // approved users can read users list (tune as needed)
+      // user can create their own profile at sign-up
+      allow create: if signedIn() && uid == request.auth.uid;
+      // user can update ONLY their own non-admin fields (except Approved/UserType)
+      allow update: if signedIn() && uid == request.auth.uid
+                    && !( "Approved" in request.resource.data.keys() )
+                    && !( "UserType" in request.resource.data.keys() );
+      // admin can approve and edit anyone
+      allow update, delete: if isAdmin();
+    }
+
+    // --- Your app data (examples, tune per collection) ---
+    match /commodities/{id} {
+      allow read: if isApproved();
+      allow create, update, delete: if isAdmin(); // or allow owner writes with validations
+    }
+
+    match /commodityListings/{id} {
+      allow read: if isApproved();
+      allow create, update, delete: if isApproved(); // typical: owner can write; add owner checks/validations
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+
+
+
+-------------------------------------------------------------
+What you have now
+
+6 pages total:
+
+index.html (public login/sign-up; gates on admin approval)
+
+home.html (protected)
+
+marketplace.html (protected)
+
+logistics.html (protected)
+
+profile.html (protected)
+
+admin.html (protected; admin-only approval page)
+
+Auth guard on all protected pages.
+
+Admin approval flow based on users/{uid}.Approved.
+
+If you want, I can now:
+
+wire Marketplace to list commodityListings with create/edit,
+
+add role-based UI (hide Admin link unless admin),
+
+add server-side counters for sequential IDs (e.g., VID, CID) using a Cloud Function or Firestore transaction.
+---------------------------------------------------

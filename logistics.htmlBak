@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>logistics | MAIS Guyana</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+
+<!-- No-flash while auth resolves -->
+<script>document.documentElement.classList.add('loading')</script>
+<style>
+  html.loading body { visibility:hidden }
+  html.ready body { visibility:visible }
+</style>
+
+<style>
+  :root{
+    --ink:#0f172a; --muted:#6b7280; --lav:#cfc8ee; --shadow:0 10px 26px rgba(0,0,0,.12);
+    --bottle:#006a4e; --pane:#ffffff; --bg:#f6f8fb;
+
+    /* Session-tunable UI variables */
+    --ui-zoom: 1;               /* 0.85–1.25 via slider */
+    --card-min: 280px;          /* 220–420px via slider */
+    --label-col: 220px;         /* collapses on small screens */
+  }
+
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,Arial,sans-serif}
+
+  /* Live “zoom” that keeps the layout centered and crisp */
+  .scaler{
+    transform: scale(var(--ui-zoom));
+    transform-origin: top center;
+    width: calc(100% / var(--ui-zoom)); /* keep content fitting viewport */
+    overflow-x: clip;                   /* prevent horizontal scroll while zoomed */
+  }
+
+  .wrap{
+    max-width: min(1200px, 94vw);
+    margin:20px auto;
+    padding:16px;
+    display:grid;
+    gap:16px
+  }
+
+  /* Glassy bottle-green button */
+  .glass-btn{
+    -webkit-appearance:none;appearance:none;cursor:pointer;border:1px solid rgba(255,255,255,.35);
+    color:#fff;font-weight:800;letter-spacing:.2px;border-radius:14px;padding:12px 22px;
+    background:linear-gradient(135deg,rgba(0,106,78,.95),rgba(0,106,78,.75));
+    box-shadow:0 10px 26px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.25);
+    backdrop-filter: blur(6px);
+  }
+  .glass-btn:hover{transform:translateY(-1px);box-shadow:0 14px 34px rgba(0,0,0,.22)}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .topbar h1{margin:0;font-size:clamp(1.05rem, 1rem + 0.5vw, 1.35rem)}
+
+  /* Collapsible form panel */
+  .panel{
+    background:var(--pane);border:1px solid #e5e7eb;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.08);
+    padding:16px;display:none;
+  }
+  .panel.show{display:block}
+
+  /* Form layout */
+  .form h2{margin:.25rem 0 0.5rem 0}
+  .form h1{margin:0 0 .75rem 0;font-size:clamp(1rem, .95rem + .4vw, 1.2rem)}
+  .g{
+    display:grid;
+    grid-template-columns: var(--label-col) 1fr;
+    gap:10px;align-items:center;margin:8px 0
+  }
+  .g label{font-weight:600;color:#111}
+  .g input[type="text"],
+  .g input[type="number"],
+  .g input[type="date"],
+  .g input[type="time"],
+  .g select,
+  .g textarea{
+    padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;outline:none;background:#fff
+  }
+  .g .radios{display:flex;gap:14px;flex-wrap:wrap}
+  .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:8px}
+  .btn{border:0;border-radius:10px;padding:10px 16px;font-weight:800;cursor:pointer}
+  .btn-primary{background:var(--bottle);color:#fff}
+  .btn-ghost{background:#f1f5f9;color:#111;border:1px solid #cbd5e1}
+
+  /* Cards */
+  .grid{
+    display:grid;gap:18px;
+    grid-template-columns:repeat(auto-fill, minmax(var(--card-min), 1fr)); /* resizable */
+  }
+  .produce-card{
+    position:relative;background:#fff;border:2px solid #111;border-radius:10px;box-shadow:var(--shadow);
+    overflow:hidden;transition:transform .18s ease, box-shadow .18s ease;min-height:320px;cursor:pointer;
+  }
+  .produce-card:hover{transform:translateY(-3px);box-shadow:0 18px 42px rgba(0,0,0,.18)}
+
+  .pc-head{
+    position:relative;background:var(--head, var(--lav));border-bottom:2px solid #111;
+    padding:18px 22px;font-weight:900;font-size:clamp(1.05rem, 1rem + 0.6vw, 1.4rem);
+    text-align:left;display:flex;flex-direction:column;gap:4px;min-height:92px;
+  }
+  /* Title line */
+  .ship-title{
+    display:block;
+    padding-right:90px; /* keep clear of thumb */
+    line-height:1.22;
+  }
+  /* NEW: smaller route line under the title */
+  .ship-route{
+    display:block;
+    padding-right:90px;
+    margin-top:2px;
+    font-size: clamp(.85rem, .8rem + .2vw, 1rem);
+    font-weight:600;
+    color:#334155;
+  }
+
+  .pc-thumb{
+    position:absolute;top:10px;right:12px;width:60px;height:60px;background:#fff;border:6px solid #111;border-radius:50%;
+    display:grid;place-items:center;overflow:hidden;z-index:2
+  }
+  .pc-thumb img{width:100%;height:100%;object-fit:cover}
+
+  .pc-body{padding:16px 18px 22px;min-height:210px;text-align:left}
+  .detail-line{display:block;margin:4px 0;font-size:14px;line-height:1.35;color:#111}
+
+  /* Status badge (color set inline via JS map) */
+  .status-badge{
+    display:inline-block;
+    padding:4px 10px;
+    border-radius:999px;
+    font-weight:800;
+    border:1.5px solid currentColor;
+    line-height:1;
+  }
+
+  .pc-footer{
+    background:#eee;border-top:2px solid #070707;padding:10px 18px;display:flex;flex-direction:column;gap:4px;
+    font-size:13px;color:#111
+  }
+  .pc-footer .label{font-weight:700;margin-right:4px}
+
+  .meta{color:var(--muted)}
+  .empty{color:var(--muted);text-align:center;padding:24px 0}
+
+  /* Toast */
+  dialog.toast{
+    border:2px solid #111;border-radius:14px;padding:14px 16px;background:rgba(255,255,255,0.92);
+    box-shadow:0 18px 42px rgba(0,0,0,.25)
+  }
+  dialog::backdrop{background:rgba(0,0,0,.25)}
+
+  /* Mobile-friendly form layout */
+  @media (max-width: 720px){
+    :root{ --label-col: 1fr; } /* stack label over input */
+    .g{ grid-template-columns: 1fr; }
+  }
+
+  /* Display controls (sliders): MOBILE ONLY */
+  .display-controls{
+    display:none; /* hidden on PC */
+    align-items:center;gap:12px;flex-wrap:wrap;
+    font-size:12.5px;color:#334155
+  }
+  .display-controls label{display:flex;align-items:center;gap:6px}
+  .display-controls input[type="range"]{accent-color:#006a4e}
+
+  @media (max-width: 768px){
+    .display-controls{ display:flex; } /* show sliders on mobile */
+  }
+
+  /* NEW: Action modal styles */
+  dialog#actionModal{
+    border:2px solid #111;border-radius:16px;padding:0;max-width:520px;width:92%;
+    box-shadow:0 24px 64px rgba(0,0,0,.35);background:#fff
+  }
+  #actionHeader{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:14px 16px;border-bottom:2px solid #111;background:#f8fafc
+  }
+  #actionTitle{font-weight:900;margin:0;font-size:1.05rem}
+  #closeAction{
+    background:transparent;border:0;font-size:22px;line-height:1;cursor:pointer;font-weight:900;color:#111
+  }
+  #actionBody{padding:18px}
+  #actionBtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;padding:0 18px 18px}
+  .btn-bottle{ /* bottle-green to match nav buttons */
+    background:linear-gradient(135deg,rgba(0,106,78,.95),rgba(0,106,78,.75));
+    color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:12px;font-weight:800;padding:10px 16px;cursor:pointer;
+    box-shadow:0 10px 26px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.25);
+  }
+  .btn-bottle:hover{transform:translateY(-1px);box-shadow:0 14px 34px rgba(0,0,0,.22)}
+</style>
+</head>
+<body>
+<div class="scaler" id="scaler">
+  <section class="wrap">
+    <header class="topbar">
+      <h1>logistics</h1>
+      <button id="toggleFormBtn" class="glass-btn" type="button">Ship Produce</button>
+    </header>
+
+    <!-- Collapsible Post Form -->
+    <section id="formPanel" class="panel form" aria-live="polite">
+      <h2>Post Your Transportation Service</h2>
+      <h1>Service Providers: List your available vehicles and transportation services.</h1>
+
+      <form id="shipForm" novalidate>
+        <p class="g">
+          <label for="vehicleType">A vehicle type:</label>
+          <select id="vehicleType" required>
+            <option value="">Select…</option>
+            <option>Truck</option>
+            <option>Van</option>
+            <option>Pickup</option>
+            <option>Plane</option>
+            <option>Boat</option>
+          </select>
+        </p>
+
+        <p class="g">
+          <label>Available Capacity:</label>
+          <span class="radios" role="group" aria-label="Available Capacity Unit">
+            <label><input type="radio" name="capacityUnit" value="KG" required /> KG</label>
+            <label><input type="radio" name="capacityUnit" value="Tons" /> Tons</label>
+            <label><input type="radio" name="capacityUnit" value="Crates" /> Crates</label>
+            <label><input type="radio" name="capacityUnit" value="Bags" /> Bags</label>
+          </span>
+        </p>
+
+        <p class="g">
+          <label for="availDate">Available Date:</label>
+          <input id="availDate" type="date" placeholder="mm/dd/yyyy" required />
+        </p>
+
+        <p class="g">
+          <label for="departTime">Approx. Departure Time:</label>
+          <input id="departTime" type="time" required />
+        </p>
+
+        <p class="g">
+          <label for="originRegion">Origin Region:</label>
+          <select id="originRegion" required>
+            <option value="">Select…</option>
+            <option>Region 1</option><option>Region 2</option><option>Region 3</option><option>Region 4</option><option>Region 5</option>
+            <option>Region 6</option><option>Region 7</option><option>Region 8</option><option>Region 9</option><option>Region 10</option>
+          </select>
+        </p>
+
+        <p class="g">
+          <label for="destRegion">Destination Region:</label>
+          <select id="destRegion" required>
+            <option value="">Select…</option>
+            <option>Region 1</option><option>Region 2</option><option>Region 3</option><option>Region 4</option><option>Region 5</option>
+            <option>Region 6</option><option>Region 7</option><option>Region 8</option><option>Region 9</option><option>Region 10</option>
+          </select>
+        </p>
+
+        <p class="g">
+          <label for="rate">Rate (GYD):</label>
+          <input id="rate" type="number" min="0" step="0.01" placeholder="0.00" required />
+        </p>
+
+        <p class="g">
+          <label for="notes">Additional Notes:</label>
+          <textarea id="notes" rows="3" maxlength="300" placeholder="Up to 300 characters…"></textarea>
+        </p>
+
+        <p class="g">
+          <label for="status">Status:</label>
+          <select id="status" required>
+            <option value="">Select…</option>
+            <option>Available</option>
+            <option>Booked</option>
+            <option>Unavailable</option>
+            <option>In Transit</option>
+            <option>Completed</option>
+          </select>
+        </p>
+
+        <section class="actions">
+          <button id="cancelBtn" type="button" class="btn btn-ghost">Cancel</button>
+          <button id="submitBtn" type="submit" class="btn btn-primary">Submit</button>
+        </section>
+      </form>
+    </section>
+
+    <section class="topbar" style="gap:8px">
+      <h2 style="margin:0;font-size:clamp(.95rem, .9rem + .4vw, 1.05rem)">All Posted Transportation Services</h2>
+      <small id="countMeta" class="meta">Loading…</small>
+    </section>
+
+    <!-- Display controls (mobile-only) -->
+    <section class="display-controls" aria-label="Display settings">
+      <label for="zoomRange" title="Scale the entire page for your device">
+        Page zoom
+        <input id="zoomRange" type="range" min="0.85" max="1.25" step="0.01" value="1.00" />
+      </label>
+      <label for="sizeRange" title="Change how many cards fit per row">
+        Card size
+        <input id="sizeRange" type="range" min="220" max="420" step="10" value="280" />
+      </label>
+    </section>
+
+    <!-- Cards -->
+    <section id="cards" class="grid" role="list"></section>
+    <p id="emptyState" class="empty" style="display:none">No transportation services found.</p>
+  </section>
+</div>
+
+<!-- Toast dialog -->
+<dialog id="toast" class="toast"><p id="toastMsg">Saved.</p></dialog>
+
+<!-- Action dialog -->
+<dialog id="actionModal" aria-labelledby="actionTitle" aria-describedby="actionDesc">
+  <div id="actionHeader">
+    <h3 id="actionTitle">Choose an Action</h3>
+    <!-- CHANGED: use plain 'x' -->
+    <button id="closeAction" type="button" aria-label="Close">x</button>
+  </div>
+  <div id="actionBody">
+    <p id="actionDesc" style="margin:0 0 8px 0">What would you like to do with this listing?</p>
+    <p id="actionEmail" class="meta" style="margin:0">Posted by: <span id="actionEmailVal">—</span></p>
+  </div>
+  <div id="actionBtns">
+    <button id="viewProfileBtn" class="btn-bottle" type="button">View Profile</button>
+    <button id="sendMsgBtn" class="btn-bottle" type="button">Send a Message</button>
+  </div>
+</dialog>
+
+<script type="module">
+  /* Firebase */
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+  import {
+    getFirestore, collection, addDoc, getDocs, serverTimestamp, doc, getDoc
+  } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyA41d1Gg3t5CSQ1zUp600Wu3Us0_y38dDY",
+    authDomain: "maisguyana-e4eed.firebaseapp.com",
+    databaseURL: "https://maisguyana-e4eed.firebaseio.com",
+    projectId: "maisguyana-e4eed",
+    storageBucket: "maisguyana-e4eed.firebasestorage.app",
+    messagingSenderId: "205024373259",
+    appId: "1:205024373259:web:4a68c0971488f90773750e"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db  = getFirestore(app);
+
+  /* Shortcuts */
+  const $ = (s)=>document.querySelector(s);
+  const toggleBtn  = $("#toggleFormBtn");
+  const panel      = $("#formPanel");
+  const form       = $("#shipForm");
+  const cancelBtn  = $("#cancelBtn");
+  const toastDlg   = $("#toast");
+  const toastMsg   = $("#toastMsg");
+  const cardsEl    = $("#cards");
+  const emptyEl    = $("#emptyState");
+  const countMeta  = $("#countMeta");
+  const zoomRange  = $("#zoomRange");
+  const sizeRange  = $("#sizeRange");
+
+  /* Action dialog elements & state */
+  const actionDlg   = $("#actionModal");
+  const closeAction = $("#closeAction");
+  const actionEmail = $("#actionEmailVal");
+  const viewBtn     = $("#viewProfileBtn");
+  const sendBtn     = $("#sendMsgBtn");
+  let selectedEmail = null;
+
+  /* Display controls (session-persistent) */
+  const KEY_ZOOM = "ui:zoom";
+  const KEY_CARD = "ui:cardmin";
+
+  function applyZoom(v){ document.documentElement.style.setProperty('--ui-zoom', v); }
+  function applyCardMin(px){ document.documentElement.style.setProperty('--card-min', px + "px"); }
+
+  // Load saved prefs
+  const savedZoom = sessionStorage.getItem(KEY_ZOOM);
+  const savedCard = sessionStorage.getItem(KEY_CARD);
+  if (savedZoom){ zoomRange.value = savedZoom; applyZoom(savedZoom); }
+  if (savedCard){ sizeRange.value = savedCard; applyCardMin(savedCard); }
+
+  // Listeners
+  zoomRange.addEventListener('input', (e)=>{
+    const v = e.target.value;
+    applyZoom(v);
+    sessionStorage.setItem(KEY_ZOOM, v);
+  });
+  sizeRange.addEventListener('input', (e)=>{
+    const v = e.target.value;
+    applyCardMin(v);
+    sessionStorage.setItem(KEY_CARD, v);
+  });
+
+  /* Helpers */
+  function escapeHTML(s){
+    return (s||"").toString().replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+  }
+  function pad2(n){return String(n).padStart(2,"0");}
+  const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+  function asDate(v){
+    if(!v) return null;
+    if (typeof v?.toDate==="function") return v.toDate();
+    if (typeof v==="object" && Number.isFinite(v.seconds)) return new Date(v.seconds*1000);
+    if (typeof v==="number") return new Date(v);
+    if (typeof v==="string") return new Date(v);
+    if (v instanceof Date) return v;
+    return null;
+  }
+  function formatStamp(value){
+    const d=asDate(value);
+    if(!d || isNaN(d.getTime())) return {time:"—",date:"—"};
+    return { time:`${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`,
+             date:`${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}` };
+  }
+
+  /* Vehicle image & header color */
+  function vehicleImage(type){
+    const name=(type||"").toLowerCase();
+    const file = name==="truck"?"Truck.png":
+                name==="van"?"Van.png":
+                name==="pickup"?"Pickup.png":
+                name==="plane"?"Plane.png":
+                name==="boat"?"Boat.png":"placeholder.png";
+    return `Image/${file}`;
+  }
+  function headColor(type){
+    const t=(type||"").toLowerCase();
+    const map={truck:"#ffd54f",van:"#e0b0ff",pickup:"#f0df98",plane:"lavender",boat:"#cfc8ee"};
+    return map[t] || null;
+  }
+
+  /* Status color map for badges */
+  const STATUS_STYLES = {
+    "Available":  { color:"#16a34a", bg:"#dcfce7", border:"#16a34a" },
+    "Unavailable":{ color:"#dc2626", bg:"#fee2e2", border:"#dc2626" },
+    "Booked":     { color:"#2563eb", bg:"#dbeafe", border:"#2563eb" },
+    "In Transit": { color:"#ca8a04", bg:"#fef9c3", border:"#ca8a04" },
+    "Completed":  { color:"#111827", bg:"#e5e7eb", border:"#111827" }
+  };
+
+  /* Toggle form */
+  toggleBtn.addEventListener("click", ()=> panel.classList.toggle("show"));
+  cancelBtn.addEventListener("click", ()=> panel.classList.remove("show"));
+
+  /* Render cards */
+  function render(list){
+    countMeta.textContent = `${list.length} item${list.length===1?"":"s"}`;
+    cardsEl.innerHTML = "";
+    emptyEl.style.display = list.length ? "none" : "block";
+
+    for(const x of list){
+      const vehicle = x.VehicleType || "—";
+      const origin  = x.OriginRegion || "—";
+      const dest    = x.DestinationRegion || "—";
+      const imgSrc  = vehicleImage(vehicle);
+      const clr     = headColor(vehicle);
+      const stamp   = formatStamp(x.CreatedAt);
+
+      // Two-line header: title + smaller route
+      const shipTitle = `Shipment By: ${escapeHTML(vehicle)}`;
+      const shipRoute = `${escapeHTML(origin)} To ${escapeHTML(dest)}`;
+
+      // Colored status badge (or plain text if unknown)
+      const statusVal = x.Status || "—";
+      const st = STATUS_STYLES[statusVal];
+      const statusHTML = st
+        ? `<span class="status-badge" style="color:${st.color};background:${st.bg};border-color:${st.border}">${escapeHTML(statusVal)}</span>`
+        : escapeHTML(statusVal);
+
+      const card = document.createElement("article");
+      card.className = "produce-card";
+      if (clr) card.style.setProperty('--head', clr);
+      card.setAttribute("role","listitem");
+      card.setAttribute("tabindex","0");
+      card.dataset.postedEmail = x.PostedByEmail || "";
+      card.innerHTML = `
+        <header class="pc-head">
+          <span class="ship-title">${shipTitle}</span>
+          <span class="ship-route">${shipRoute}</span>
+          <section class="pc-thumb"><img src="${imgSrc}" alt="${escapeHTML(vehicle)}" onerror="this.onerror=null;this.src='Image/placeholder.png'"></section>
+        </header>
+        <section class="pc-body">
+          <span class="detail-line"><b>Available Capacity:</b> ${escapeHTML(x.CapacityUnit || "—")}</span>
+          <span class="detail-line"><b>Available Date:</b> ${escapeHTML(x.AvailableDate || "—")}</span>
+          <span class="detail-line"><b>Departure Time:</b> ${escapeHTML(x.DepartureTime || "—")}</span>
+          <span class="detail-line"><b>Origin Region:</b> ${escapeHTML(origin)}</span>
+          <span class="detail-line"><b>Destination Region:</b> ${escapeHTML(dest)}</span>
+          <span class="detail-line"><b>Rate (GYD):</b> ${x.RateGYD!=null ? escapeHTML(Number(x.RateGYD).toFixed(2)) : "—"}</span>
+          <span class="detail-line"><b>Status:</b> ${statusHTML}</span>
+          ${x.Notes ? `<span class="detail-line"><b>Notes:</b> ${escapeHTML(x.Notes)}</span>` : ""}
+        </section>
+        <footer class="pc-footer">
+          <span><span class="label">Posted By:</span> ${escapeHTML(x.PostedByEmail || "—")}</span>
+          <span><span class="label">Time:</span> ${escapeHTML(stamp.time)}</span>
+          <span><span class="label">Date:</span> ${escapeHTML(stamp.date)}</span>
+        </footer>
+      `;
+
+      // Open action modal on click/Enter
+      const openModal = ()=> {
+        selectedEmail = card.dataset.postedEmail || "";
+        actionEmail.textContent = selectedEmail || "—";
+        try { actionDlg.showModal(); } catch {}
+      };
+      card.addEventListener("click", openModal);
+      card.addEventListener("keydown", (ev)=>{ if(ev.key==="Enter" || ev.key===" "){ ev.preventDefault(); openModal(); }});
+
+      cardsEl.appendChild(card);
+    }
+  }
+
+  /* Load listings */
+  import { collection as coll } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  async function loadCards(){
+    const snap = await getDocs(collection(db,"TransportationDetails"));
+    const arr = [];
+    snap.forEach(d => arr.push({ id:d.id, ...d.data() }));
+    arr.sort((a,b)=>{
+      const A = (asDate(a.CreatedAt)?.getTime()) || 0;
+      const B = (asDate(b.CreatedAt)?.getTime()) || 0;
+      return B - A;
+    });
+    // Optional: resolve profile/commodity info exactly as before (left as-is)
+
+    render(arr);
+  }
+
+  /* Submit handler (unchanged) */
+  form.addEventListener("submit", async (e)=>{
+    e.preventDefault();
+    const user = auth.currentUser;
+    if (!user){ alert("You must be signed in to post a service."); return; }
+
+    const vehicleType   = document.getElementById("vehicleType").value.trim();
+    const capacityUnit  = (new FormData(form).get("capacityUnit") || "").toString();
+    const availableDate = document.getElementById("availDate").value;
+    const departureTime = document.getElementById("departTime").value;
+    const originRegion  = document.getElementById("originRegion").value;
+    const destRegion    = document.getElementById("destRegion").value;
+    const rate          = document.getElementById("rate").value;
+    const notes         = document.getElementById("notes").value.trim();
+    const status        = document.getElementById("status").value;
+
+    if (!vehicleType || !capacityUnit || !availableDate || !departureTime || !originRegion || !destRegion || !status){
+      alert("Please complete all required fields.");
+      return;
+    }
+
+    try{
+      await addDoc(collection(db,"TransportationDetails"), {
+        VehicleType: vehicleType,
+        CapacityUnit: capacityUnit,
+        AvailableDate: availableDate,
+        DepartureTime: departureTime,
+        OriginRegion: originRegion,
+        DestinationRegion: destRegion,
+        RateGYD: rate ? Number(rate) : null,
+        Notes: notes || null,
+        Status: status,
+        PostedByEmail: (auth.currentUser?.email) || null,
+        PostedByUID: (auth.currentUser?.uid) || null,
+        CreatedAt: serverTimestamp()
+      });
+
+      toastMsg.textContent = "Saved successfully.";
+      try { toastDlg.showModal(); } catch {}
+      setTimeout(async ()=>{ try{ toastDlg.close(); }catch{}; panel.classList.remove("show"); await loadCards(); }, 900);
+    }catch(err){
+      console.error(err);
+      toastMsg.textContent = "Save failed.";
+      try { toastDlg.showModal(); } catch {}
+      setTimeout(()=>{ try{ toastDlg.close(); }catch{} }, 1500);
+    }
+  });
+
+  /* Action dialog behavior */
+  closeAction.addEventListener("click", ()=>{ try{ actionDlg.close(); }catch{} });
+  actionDlg.addEventListener("cancel", (e)=>{ e.preventDefault(); try{ actionDlg.close(); }catch{} });
+
+  function navSeamlessly(url){
+    try{
+      const topDoc = window.top?.document;
+      const frame = topDoc?.getElementById?.("contentFrame");
+      if (frame && frame.tagName === "IFRAME"){ frame.src = url; return; }
+    }catch(e){}
+    window.location.href = url;
+  }
+
+  function goToProfile(){
+    if (!selectedEmail){ alert("No email found for this listing."); return; }
+    sessionStorage.setItem("SelectedPostedByEmail", selectedEmail);
+    const url = "farmer-profile.html?email=" + encodeURIComponent(selectedEmail);
+    navSeamlessly(url);
+  }
+
+  // (kept for compatibility, but not used now)
+  function goToMessage(){
+    if (!selectedEmail){ alert("No email found for this listing."); return; }
+    sessionStorage.setItem("SelectedPostedByEmail", selectedEmail);
+    const url = "messages.html?email=" + encodeURIComponent(selectedEmail);
+    navSeamlessly(url);
+  }
+
+  // NEW: direct send from pop-up
+  async function sendDirectMessage(){
+    if (!selectedEmail){ alert("No email found for this listing."); return; }
+    const user = auth.currentUser;
+    if (!user){ alert("You must be signed in to send a message."); return; }
+
+    const text = prompt(`Message to ${selectedEmail}`, "Hi, I'm interested in your transportation service.");
+    if (!text || !text.trim()) return;
+
+    try{
+      await addDoc(collection(db, "messages"), {
+        to: selectedEmail,
+        toType: "email",
+        fromUid: user.uid || null,
+        fromEmail: user.email || null,
+        text: text.trim(),
+        createdAt: serverTimestamp(),
+        read: false,
+        source: "logistics-card"
+      });
+
+      toastMsg.textContent = "Message sent.";
+      try { toastDlg.showModal(); } catch {}
+      setTimeout(()=>{ try{ toastDlg.close(); }catch{}; try{ actionDlg.close(); }catch{}; }, 900);
+    }catch(e){
+      console.error(e);
+      alert("Failed to send message. Please try again.");
+    }
+  }
+
+  viewBtn.addEventListener("click", goToProfile);
+  // CHANGE: send directly instead of navigating away
+  sendBtn.addEventListener("click", sendDirectMessage);
+
+  /* Auth guard & initial load */
+  const firstUser = await new Promise((resolve) => {
+    const unsub = onAuthStateChanged(auth, (u) => { unsub(); resolve(u); });
+  });
+
+  if (!firstUser) {
+    window.top.location.href = "index.html";
+  } else {
+    try { await loadCards(); }
+    catch (err){
+      console.error(err);
+      countMeta.textContent = "Failed to load.";
+      emptyEl.style.display = "block";
+    } finally {
+      document.documentElement.classList.remove('loading');
+      document.documentElement.classList.add('ready');
+    }
+  }
+</script>
+</body>
+</html>

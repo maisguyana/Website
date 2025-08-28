@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Sign Up | MAIS Guyana</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root { --card-bg: rgba(255,255,255,0.9); --radius: 16px; --gap: 14px; }
+    html, body {
+      height: 100%; margin: 0; font-family: system-ui, Arial, sans-serif;
+      background: url('./Image/background.png') center/cover no-repeat fixed;
+    }
+    .overlay { min-height: 100%; backdrop-filter: saturate(120%) blur(0px);
+      display: grid; place-items: center; padding: 20px; }
+    .card { width: min(720px, 94vw); background: var(--card-bg); border-radius: var(--radius);
+      box-shadow: 0 10px 30px rgba(0,0,0,.15); padding: 22px; }
+    h1 { margin: 0 0 12px; font-size: 1.35rem; }
+    p.sub { margin: 0 0 18px; color: #333; font-size: .95rem; }
+    form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    label { display: block; font-size: .9rem; margin: 4px 0 6px; }
+    .full { grid-column: 1 / -1; }
+    input, select {
+      width: 100%; padding: 12px; border: 1px solid #bbb; border-radius: 12px;
+      font-size: 1rem; box-sizing: border-box; background: #fff;
+    }
+    .row { display: flex; gap: var(--gap); }
+    button {
+      padding: 12px 14px; border: 0; border-radius: 12px; font-weight: 600;
+      cursor: pointer;
+    }
+    .primary { background: #0d6efd; color: white; }
+    .ghost { background: white; border: 1px solid #0d6efd; color: #0d6efd; }
+    .msg { margin-top: 12px; min-height: 1.2em; font-size: .95rem; }
+    .msg.error { color: #b00020; }
+    .msg.ok { color: #146c43; }
+    .hint { font-size: .85rem; color: #555; margin-top: 6px; }
+    progress { width: 100%; height: 10px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+    @media (max-width: 720px) { form { grid-template-columns: 1fr; } }
+    input:focus-visible, select:focus-visible, button:focus-visible {
+      outline: 3px solid #0d6efd; outline-offset: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div class="overlay">
+    <div class="card" role="form" aria-labelledby="title">
+      <h1 id="title">Create your account</h1>
+      <p class="sub">Fill in your information below.</p>
+
+      <form id="signupForm" novalidate>
+        <div class="full">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="username" placeholder="you@example.com" required />
+          <div id="emailMsg" class="msg"></div>
+        </div>
+
+        <div>
+          <label for="fname">First Name</label>
+          <input id="fname" name="fname" type="text" required />
+        </div>
+
+        <div>
+          <label for="lname">Last Name</label>
+          <input id="lname" name="lname" type="text" required />
+        </div>
+
+        <div>
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="new-password" required />
+          <div class="hint">Use at least 8 characters with a mix of letters, numbers, and symbols.</div>
+        </div>
+
+        <div>
+          <label for="confirm">Confirm Password</label>
+          <input id="confirm" name="confirm" type="password" autocomplete="new-password" required />
+        </div>
+
+        <div class="full">
+          <label for="strength">Password strength</label>
+          <progress id="strength" max="4" value="0"></progress>
+        </div>
+
+        <div>
+          <label for="region">Region</label>
+          <select id="region" name="region" required>
+            <option value="" selected disabled>Select region…</option>
+            <option value="1">Region 1</option><option value="2">Region 2</option>
+            <option value="3">Region 3</option><option value="4">Region 4</option>
+            <option value="5">Region 5</option><option value="6">Region 6</option>
+            <option value="7">Region 7</option><option value="8">Region 8</option>
+            <option value="9">Region 9</option><option value="10">Region 10</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="phone">Telephone Number</label>
+          <input id="phone" name="phone" type="tel" placeholder="+1 555 555 5555" />
+        </div>
+
+        <div class="full">
+          <label>Transportation Options</label>
+          <div class="grid-3">
+            <div>
+              <label for="t1">Option 1</label>
+              <select id="t1" name="transport1" required>
+                <option value="" selected disabled>Select…</option>
+                <option>None</option>
+                <option>Air</option><option>Water</option><option>Land</option>
+              </select>
+            </div>
+            <div>
+              <label for="t2">Option 2</label>
+              <select id="t2" name="transport2" required>
+                <option value="" selected disabled>Select…</option>
+                <option>None</option>
+                <option>Air</option><option>Water</option><option>Land</option>
+              </select>
+            </div>
+            <div>
+              <label for="t3">Option 3</label>
+              <select id="t3" name="transport3" required>
+                <option value="" selected disabled>Select…</option>
+                <option>None</option>
+                <option>Air</option><option>Water</option><option>Land</option>
+              </select>
+            </div>
+          </div>
+          <div class="hint">Select “None” if not applicable, but at least one must be Air/Water/Land.</div>
+        </div>
+
+        <div class="full row" style="margin-top:8px;">
+          <button id="submitBtn" class="primary" type="submit">Create Account</button>
+          <button type="button" class="ghost" onclick="window.location.href='index.html'">Back to Login</button>
+        </div>
+
+        <div id="formMsg" class="msg full" aria-live="polite"></div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import {
+      getAuth,
+      setPersistence,
+      browserLocalPersistence,
+      fetchSignInMethodsForEmail,
+      createUserWithEmailAndPassword
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      collection,
+      query,
+      where,
+      getDocs,
+      runTransaction
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    // Firebase config
+    const firebaseConfig = {
+      apiKey: "AIzaSyA41d1Gg3t5CSQ1zUp600Wu3Us0_y38dDY",
+      authDomain: "maisguyana-e4eed.firebaseapp.com",
+      databaseURL: "https://maisguyana-e4eed.firebaseio.com",
+      projectId: "maisguyana-e4eed",
+      storageBucket: "maisguyana-e4eed.firebasestorage.app",
+      messagingSenderId: "205024373259",
+      appId: "1:205024373259:web:4a68c0971488f90773750e"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db   = getFirestore(app);
+    await setPersistence(auth, browserLocalPersistence);
+
+    const $ = (s) => document.querySelector(s);
+    const emailEl = $("#email"), passEl = $("#password"), confEl = $("#confirm");
+    const strengthEl = $("#strength");
+    const formMsg = $("#formMsg"), emailMsg = $("#emailMsg");
+    const submitBtn = $("#submitBtn");
+
+    const t1El = $("#t1"), t2El = $("#t2"), t3El = $("#t3");
+    const transportSelects = [t1El, t2El, t3El];
+
+    const setFormMsg = (t, ok=false) => {
+      formMsg.textContent = t || "";
+      formMsg.classList.toggle("error", !ok && !!t);
+      formMsg.classList.toggle("ok", ok && !!t);
+    };
+
+    function scorePassword(pw){ let s=0; if(pw.length>=8)s++; if(/[A-Z]/.test(pw)&&/[a-z]/.test(pw))s++; if(/\d/.test(pw))s++; if(/[^A-Za-z0-9]/.test(pw))s++; return s;}
+    passEl.addEventListener("input",()=>strengthEl.value=scorePassword(passEl.value||""));
+
+    // Email check
+    let emailDebounce;
+    async function checkEmailUniqueness(email){
+      if(!/^\S+@\S+\.\S+$/.test(email)){ emailMsg.textContent="Enter a valid email."; return false;}
+      emailMsg.textContent="Checking availability…";
+      try{
+        const methods=await fetchSignInMethodsForEmail(auth,email);
+        if(methods?.length>0){emailMsg.textContent="Email already registered.";return false;}
+        const q=query(collection(db,"users"),where("Email","==",email));
+        const snap=await getDocs(q);
+        if(!snap.empty){emailMsg.textContent="Email exists.";return false;}
+        emailMsg.textContent="Email is available.";return true;
+      }catch(e){emailMsg.textContent="Could not verify. Will recheck.";return true;}
+    }
+    emailEl.addEventListener("input",()=>{
+      clearTimeout(emailDebounce);
+      const email=emailEl.value.trim();
+      emailDebounce=setTimeout(()=>{if(email)checkEmailUniqueness(email);},500);
+    });
+
+    // --- Prevent duplicate transport & allow None ---
+    function updateTransportOptions(){
+      const chosen=new Set(
+        transportSelects.map(s=>s.value).filter(v=>v && v!=="None")
+      );
+      transportSelects.forEach(sel=>{
+        Array.from(sel.options).forEach(opt=>{
+          if(!opt.value || opt.value==="None") return;
+          const isElsewhere=chosen.has(opt.value)&&opt.value!==sel.value;
+          opt.disabled=isElsewhere;
+        });
+      });
+    }
+    function enforceUnique(e){
+      const v=e.target.value;
+      if(!v)return;
+      if(v!=="None"){
+        const dup=transportSelects.some(s=>s!==e.target && s.value===v);
+        if(dup){setFormMsg("Each transport option must be unique.");e.target.value=""; }
+      }
+      updateTransportOptions();
+    }
+    transportSelects.forEach(sel=>sel.addEventListener("change",enforceUnique));
+    updateTransportOptions();
+
+    async function getNextUserDocId(){
+      const counterRef=doc(db,"counters","users");
+      const next=await runTransaction(db,async tx=>{
+        const snap=await tx.get(counterRef);
+        const last=snap.exists()?(snap.data().last||0):0;
+        const n=last+1;
+        tx.set(counterRef,{last:n},{merge:true});
+        return n;
+      });
+      return `U0${next<10?`0${next}`:next}`;
+    }
+
+    $("#signupForm").addEventListener("submit",async e=>{
+      e.preventDefault(); setFormMsg("");
+      submitBtn.disabled=true; submitBtn.textContent="Creating account…";
+
+      try{
+        const email=emailEl.value.trim();
+        const fname=$("#fname").value.trim(), lname=$("#lname").value.trim();
+        const region=$("#region").value, phone=$("#phone").value.trim();
+        const [t1,t2,t3]=[t1El.value,t2El.value,t3El.value];
+        const pw=passEl.value,pw2=confEl.value;
+
+        if(!email||!fname||!lname||!region||!t1||!t2||!t3){setFormMsg("Complete all fields.");return;}
+        if(new Set([t1,t2,t3].filter(v=>v!=="None")).size!==[t1,t2,t3].filter(v=>v!=="None").length){setFormMsg("Transportation options must be unique.");return;}
+        if(![t1,t2,t3].some(v=>v!=="None")){setFormMsg("At least one option must be Air, Water, or Land.");return;}
+        if(pw!==pw2){setFormMsg("Passwords do not match.");return;}
+        if(scorePassword(pw)<2){setFormMsg("Password too weak.");return;}
+        const ok=await checkEmailUniqueness(email);if(!ok){setFormMsg("Choose different email.");return;}
+
+        const cred=await createUserWithEmailAndPassword(auth,email,pw);
+        const newId=await getNextUserDocId();
+        await setDoc(doc(db,"users",newId),{
+          Email:email,FName:fname,LName:lname,Region:Number(region),
+          Telephone:phone||null,Transportation:[t1,t2,t3],
+          AuthUID:cred.user.uid,CreatedAt:new Date().toISOString()
+        });
+        setFormMsg("Account created! Redirecting…",true);
+        window.location.href="iframe.html";
+      }catch(err){
+        console.error(err);
+        setFormMsg("Sign up failed: "+(err.message||"Please try again."));
+      }finally{
+        submitBtn.disabled=false; submitBtn.textContent="Create Account";
+      }
+    });
+  </script>
+</body>
+</html>

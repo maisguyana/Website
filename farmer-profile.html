@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Contact Information | MAIS Guyana</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root{ --bottle:#006a4e; --ink:#0f172a; --muted:#475569; --bg:#f6f8fb; }
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,Arial,sans-serif}
+  .wrap{ max-width:800px; margin:24px auto; padding:16px; }
+  h1{ margin:6px 0 14px 0; }
+  .card{ background:#fff; border:1px solid #e5e7eb; border-radius:12px; box-shadow:0 10px 26px rgba(0,0,0,.08); padding:18px; }
+  .row{ display:grid; grid-template-columns: 200px 1fr; gap:12px; padding:6px 0; border-bottom:1px dashed #e5e7eb; }
+  .row:last-child{ border-bottom:0; }
+  .label{ font-weight:800; color:#111; }
+  .value{ color:#111; }
+  .muted{ color:var(--muted); }
+
+  /* Bottle-green buttons */
+  .btn-bottle, a.btn-bottle{
+    appearance:none; -webkit-appearance:none;
+    background:linear-gradient(135deg,rgba(0,106,78,.95),rgba(0,106,78,.78));
+    color:#fff; border:0; border-radius:12px; padding:10px 16px; font-weight:800; cursor:pointer;
+    display:inline-block; text-decoration:none; letter-spacing:.2px;
+    box-shadow:0 8px 24px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.25);
+    transition:transform .08s ease, box-shadow .15s ease, filter .15s ease;
+  }
+  .btn-bottle:hover, a.btn-bottle:hover{ transform:translateY(-1px); box-shadow:0 12px 30px rgba(0,0,0,.22); filter:brightness(1.02); }
+
+  .actions{ display:flex; gap:12px; margin-top:14px; flex-wrap:wrap; }
+
+  dialog.compose{
+    border:2px solid #0d6b47; background:#eaf7ee; border-radius:14px; width:min(520px,92vw); padding:0;
+    box-shadow:0 24px 60px rgba(0,0,0,.35);
+  }
+  .modal-header{ display:flex; justify-content:space-between; align-items:center; padding:12px 16px; border-bottom:2px solid #111; font-weight:900; background:#f8fafc;}
+  .modal-body{ padding:16px; }
+  .modal-actions{ display:flex; gap:10px; justify-content:flex-end; padding:12px 16px; border-top:1px solid #e5e7eb; }
+  .modal-close{ background:none; border:0; font-size:18px; cursor:pointer; padding:6px 10px; }
+  textarea{ width:100%; min-height:140px; padding:12px; border-radius:10px; border:1px solid #9ad3b3; font:inherit; background:#fff; }
+
+  @media (max-width:720px){ .row{ grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Contact Information</h1>
+    <section id="profileCard" class="card">
+      <div class="row"><div class="label">Name:</div><div class="value" id="pName">—</div></div>
+      <div class="row"><div class="label">Email Address:</div><div class="value" id="pEmail">—</div></div>
+      <div class="row"><div class="label">Location:</div><div class="value" id="pLocation">—</div></div>
+      <div class="row"><div class="label">Telephone #:</div><div class="value" id="pPhone">—</div></div>
+      <div class="row"><div class="label">Transportation Details:</div><div class="value" id="pTrans">—</div></div>
+      <div class="actions">
+        <button id="msgBtn" class="btn-bottle">Send a Message</button>
+        <a class="btn-bottle" href="logistics.html">Back to logistics</a>
+        <a class="btn-bottle" href="messages.html">Open Inbox</a>
+      </div>
+    </section>
+  </div>
+
+  <!-- Compose dialog -->
+  <dialog id="composeModal" class="compose">
+    <div class="modal-header">
+      <span>New Message</span>
+      <button class="modal-close" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="muted" id="toLine">To: </div>
+      <textarea id="composeBody" placeholder="Write your message…"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button id="sendBtn" class="btn-bottle">Send</button>
+    </div>
+  </dialog>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+  import {
+    getFirestore, doc, getDoc, collection, query, where, getDocs, addDoc, serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  /* ---------- Firebase ---------- */
+  const firebaseConfig = {
+    apiKey: "AIzaSyA41d1Gg3t5CSQ1zUp600Wu3Us0_y38dDY",
+    authDomain: "maisguyana-e4eed.firebaseapp.com",
+    databaseURL: "https://maisguyana-e4eed.firebaseio.com",
+    projectId: "maisguyana-e4eed",
+    storageBucket: "maisguyana-e4eed.firebasestorage.app",
+    messagingSenderId: "205024373259",
+    appId: "1:205024373259:web:4a68c0971488f90773750e"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db   = getFirestore(app);
+
+  /* ---------- DOM refs ---------- */
+  const pName = document.getElementById('pName');
+  const pEmail = document.getElementById('pEmail');
+  const pLocation = document.getElementById('pLocation');
+  const pPhone = document.getElementById('pPhone');
+  const pTrans = document.getElementById('pTrans');
+  const msgBtn = document.getElementById('msgBtn');
+  const compose = document.getElementById('composeModal');
+  const sendBtn = document.getElementById('sendBtn');
+  const composeBody = document.getElementById('composeBody');
+  const toLine = document.getElementById('toLine');
+
+  /* ---------- URL params ---------- */
+  const params    = new URLSearchParams(location.search);
+  const tdocParam = (params.get('tdoc')  || "").trim();  // TransportationDetails doc id
+  const uidParam  = (params.get('uid')   || "").trim();  // back-compat
+  const emailParam= (params.get('email') || "").trim();  // back-compat
+
+  const USERS  = "users";
+  const TRANS  = "TransportationDetails";
+
+  let target = { uid:null, email:null, name:null };
+
+  /* ---------- Helpers ---------- */
+  function setProfile(userData, idGuess, fallbackEmail){
+    const d = userData || {};
+    const fname = d.FNAME || d.firstName || "";
+    const lname = d.LNAME || d.lastName || "";
+    const fullname = [fname, lname].filter(Boolean).join(" ") || d.name || "—";
+    const email = d.email || d.Email || fallbackEmail || "—";
+    const location = d.Location || d.location || d.Region || d.region || "—";
+    const phone = d.Telephone || d.phone || d.tel || "—";
+    const trans = d.transportation || d.Transportation || "—";
+
+    pName.textContent = fullname;
+    pEmail.textContent = email;
+    pLocation.textContent = location;
+    pPhone.textContent = phone;
+    pTrans.textContent = trans;
+
+    target = { uid: idGuess || null, email, name: fullname };
+    toLine.textContent = `To: ${fullname || email}`;
+  }
+
+  async function findUserDocByEmailFlexible(anyEmail){
+    if (!anyEmail) return null;
+    const e = anyEmail.trim();
+    const eLower = e.toLowerCase();
+
+    // Exact match on 'Email' (capital E)
+    let qs = await getDocs(query(collection(db, USERS), where("Email", "==", e)));
+    if (!qs.empty) return qs.docs[0];
+
+    // Also try lower-cased value just in case you store normalized strings
+    qs = await getDocs(query(collection(db, USERS), where("Email", "==", eLower)));
+    if (!qs.empty) return qs.docs[0];
+
+    // Common alt field name 'email'
+    qs = await getDocs(query(collection(db, USERS), where("email", "==", e)));
+    if (!qs.empty) return qs.docs[0];
+
+    // Alt field lower-cased
+    qs = await getDocs(query(collection(db, USERS), where("email", "==", eLower)));
+    if (!qs.empty) return qs.docs[0];
+
+    // Optional normalized field you might maintain
+    try {
+      qs = await getDocs(query(collection(db, USERS), where("emailLower", "==", eLower)));
+      if (!qs.empty) return qs.docs[0];
+    } catch(_) {}
+
+    return null;
+  }
+
+  async function resolveEmailFromTransportation(){
+    if (!tdocParam) return null;
+    try{
+      const snap = await getDoc(doc(db, TRANS, tdocParam));
+      if (!snap.exists()) return null;
+      const td = snap.data();
+      const posted = td?.PostedByEmail;
+      return (typeof posted === "string" && posted.trim()) ? posted.trim() : null;
+    }catch(e){
+      console.error("Failed to read TransportationDetails:", e);
+      return null;
+    }
+  }
+
+  /* ---------- Main profile loader ---------- */
+  async function loadProfile(me){
+    // 1) Preferred: derive email from TransportationDetails.PostedByEmail
+    const emailFromTD = await resolveEmailFromTransportation();
+    if (emailFromTD){
+      const userDoc = await findUserDocByEmailFlexible(emailFromTD);
+      if (userDoc){ setProfile(userDoc.data(), userDoc.id); return; }
+      // No matching user doc—still show the email from the TD so the page isn't blank
+      setProfile(null, null, emailFromTD);
+      return;
+    }
+
+    // 2) Back-compat: explicit ?email=
+    if (emailParam){
+      const userDoc = await findUserDocByEmailFlexible(emailParam);
+      if (userDoc){ setProfile(userDoc.data(), userDoc.id); return; }
+      setProfile(null, null, emailParam);
+      return;
+    }
+
+    // 3) Back-compat: explicit ?uid=
+    if (uidParam){
+      try{
+        const snap = await getDoc(doc(db, USERS, uidParam));
+        if (snap.exists()){ setProfile(snap.data(), uidParam); return; }
+      }catch(e){ console.error("UID lookup failed:", e); }
+    }
+
+    // 4) Fallback: signed-in user's own profile (if present)
+    if (me){
+      try{
+        const mine = await getDoc(doc(db, USERS, me.uid));
+        if (mine.exists()){ setProfile(mine.data(), me.uid); return; }
+        // fallback by email
+        const mineByEmail = await findUserDocByEmailFlexible(me.email || "");
+        if (mineByEmail){ setProfile(mineByEmail.data(), mineByEmail.id); return; }
+      }catch(e){ console.error("Self lookup failed:", e); }
+    }
+
+    // 5) Nothing found
+    pName.textContent = "User not found";
+  }
+
+  /* ---------- Messaging ---------- */
+  document.querySelector('.modal-close')?.addEventListener('click', ()=>compose.close());
+  msgBtn.addEventListener('click', ()=> compose.showModal());
+  sendBtn.addEventListener('click', async ()=>{
+    const user = auth.currentUser;
+    if (!user){ alert("Please sign in to send."); return; }
+    const body = (composeBody.value||"").trim();
+    if (!body){ alert("Write a message first."); return; }
+    try{
+      await addDoc(collection(db,"messages"), {
+        senderId: user.uid,
+        senderEmail: user.email || null,
+        recipientId: target.uid || null,
+        recipientEmail: target.email || null,
+        body,
+        createdAt: serverTimestamp(),
+        read: false,
+        deletedFor: []
+      });
+      compose.close();
+      alert("Message sent.");
+    }catch(e){ console.error(e); alert("Failed to send."); }
+  });
+
+  /* ---------- Auth + init ---------- */
+  onAuthStateChanged(auth, async (u)=>{
+    if (!u){ window.location.href="index.html"; return; }
+    try { await loadProfile(u); }
+    catch(e){ console.error(e); }
+  });
+</script>
+</body>
+</html>

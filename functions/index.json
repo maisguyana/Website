@@ -1,0 +1,197 @@
+const functions = require('firebase-functions');
+const admin = require('firebase-admin');
+admin.initializeApp();
+const db = admin.firestore();
+const inc = admin.firestore.FieldValue.increment;
+
+function normCommodity(x){
+  const v = (x.Vegetables ?? x.Vegetable ?? x.Commodity ?? x.Name ?? x.Item ?? '').toString().trim();
+  return v || 'Unknown';
+}
+function normStatus(x){
+  const s = (x.Status ?? x.status ?? '').toString().trim();
+  const buckets = new Set(['Available','Pending','Pre-Order','Sold','Delivered']);
+  return buckets.has(s) ? s : (s ? 'Other' : 'Other');
+}
+function normRegion(x){
+  const r = (x.Region ?? x.region ?? x.RegionId ?? x.RegionNumber ?? '').toString();
+  if (/^\d+$/.test(r)) return Number(r);
+  const m = /(\d+)/.exec(r); return m ? Number(m[1]) : null;
+}
+function numPrice(x){
+  const p = Number(x.Price ?? x.price ?? x.Amount ?? x.amount);
+  return Number.isFinite(p) ? p : null;
+}
+
+async function adjustCommodityCount(name, delta){
+  await db.collection('metrics_commodityCounts').doc(name).set({ count: inc(delta), updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+}
+async function adjustStatusCount(status, delta){
+  await db.collection('metrics_statusCounts').doc(status).set({ count: inc(delta), updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+}
+async function adjustRegionCount(regionNum, delta){
+  if (!regionNum || regionNum<1 || regionNum>10) return;
+  await db.collection('metrics_regionCounts').doc(String(regionNum)).set({ count: inc(delta), updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+}
+async function adjustAvgPriceSumCount(commodity, sumDelta, countDelta){
+  if (!sumDelta && !countDelta) return;
+  await db.collection('metrics_avgPrices').doc(commodity).set({
+    sum: inc(sumDelta||0),
+    count: inc(countDelta||0),
+    updatedAt: admin.firestore.FieldValue.serverTimestamp()
+  }, { merge: true });
+}
+
+exports.onCommodityListingWrite = functions.firestore
+  .document('CommodityListings/{id}')
+  .onWrite(async (change, ctx) => {
+    const before = change.before.exists ? change.before.data() : null;
+    const after  = change.after.exists ? change.after.data()  : null;
+
+    // Deletion
+    if (before && !after){
+      const c = normCommodity(before);
+      const s = normStatus(before);
+      const r = normRegion(before);
+      const p = numPrice(before);
+
+      await Promise.all([
+        adjustCommodityCount(c, -1),
+        adjustStatusCount(s, -1),
+        adjustRegionCount(r, -1),
+        p!=null ? adjustAvgPriceSumCount(c, -p, -1) : Promise.resolve()
+      ]);
+      return;
+    }
+
+    // Creation
+    if (!before && after){
+      const c = normCommodity(after);
+      const s = normStatus(after);
+      const r = normRegion(after);
+      const p = numPrice(after);
+
+      await Promise.all([
+        adjustCommodityCount(c, +1),
+        adjustStatusCount(s, +1),
+        adjustRegionCount(r, +1),
+        p!=null ? adjustAvgPriceSumCount(c, +p, +1) : Promise.resolve()
+      ]);
+      return;
+    }
+
+    // Update (both exist)
+    const b = before, a = after;
+
+    const bc = normCommodity(b), ac = normCommodity(a);
+    const bs = normStatus(b),   as = normStatus(a);
+    const br = normRegion(b),   ar = normRegion(a);
+    const bp = numPrice(b),     ap = numPrice(a);
+
+    const ops = [];
+
+    // Commodity count move
+    if (bc !== ac){
+      ops.push(adjustCommodityCount(bc, -1));
+      ops.push(adjustCommodityCount(ac, +1));
+    }
+    // Status change
+    if (bs !== as){
+      ops.push(adjustStatusCount(bs, -1));
+      ops.push(adjustStatusCount(as, +1));
+    }
+    // Region change
+    if (br !== ar){
+      if (br) ops.push(adjustRegionCount(br, -1));
+      if (ar) ops.push(adjustRegionCount(ar, +1));
+    }
+    // Price / commodity move for avg
+    // Remove old contribution
+    if (bp != null){
+      ops.push(adjustAvgPriceSumCount(bc, -bp, -1));
+    }
+    // Add new contribution
+    if (ap != null){
+      ops.push(adjustAvgPriceSumCount(ac, +ap, +1));
+    }
+
+    await Promise.all(ops);
+  });
+
+/**
+ * Optional: HTTPS endpoint to rebuild metrics from scratch
+ * Secure this behind an auth/token or limit to admin use only.
+ */
+exports.rebuildMetrics = functions.https.onRequest(async (req, res) => {
+  try{
+    // TODO: add your own auth check here (e.g., secret header)
+    const snap = await db.collection('CommodityListings').get();
+    const items = [];
+    snap.forEach(d => items.push(d.data()));
+
+    // Reset collections (simple delete)
+    async function clear(coll){
+      const batchSize = 300;
+      while(true){
+        const s = await db.collection(coll).limit(batchSize).get();
+        if (s.empty) break;
+        const bt = db.batch();
+        s.docs.forEach(d => bt.delete(d.ref));
+        await bt.commit();
+      }
+    }
+    await Promise.all([
+      clear('metrics_commodityCounts'),
+      clear('metrics_statusCounts'),
+      clear('metrics_regionCounts'),
+      clear('metrics_avgPrices'),
+    ]);
+
+    // Rebuild in memory
+    const commodityCounts = new Map();
+    const statusCounts    = new Map([['Available',0],['Pending',0],['Pre-Order',0],['Sold',0],['Delivered',0],['Other',0]]);
+    const regionCounts    = Array.from({length:10}, (_,i)=>({id:String(i+1), count:0}));
+    const sums = new Map(), counts = new Map();
+
+    for (const x of items){
+      const c = normCommodity(x);
+      const s = normStatus(x);
+      const r = normRegion(x);
+      const p = numPrice(x);
+
+      commodityCounts.set(c, (commodityCounts.get(c)||0)+1);
+      statusCounts.set(s, (statusCounts.get(s)||0)+1);
+      if (r && r>=1 && r<=10) regionCounts[r-1].count++;
+      if (p!=null){
+        sums.set(c, (sums.get(c)||0)+p);
+        counts.set(c, (counts.get(c)||0)+1);
+      }
+    }
+
+    // Write back
+    const batch = db.batch();
+    for (const [k,v] of commodityCounts.entries()){
+      batch.set(db.collection('metrics_commodityCounts').doc(k), { count:v, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+    }
+    for (const [k,v] of statusCounts.entries()){
+      batch.set(db.collection('metrics_statusCounts').doc(k), { count:v, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+    }
+    for (const {id, count} of regionCounts){
+      batch.set(db.collection('metrics_regionCounts').doc(id), { count, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+    }
+    const labels = new Set([...sums.keys(), ...counts.keys()]);
+    for (const k of labels){
+      batch.set(db.collection('metrics_avgPrices').doc(k), {
+        sum: sums.get(k)||0,
+        count: counts.get(k)||0,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+    }
+    await batch.commit();
+
+    res.status(200).send('Metrics rebuilt.');
+  }catch(e){
+    console.error(e);
+    res.status(500).send('Error rebuilding metrics.');
+  }
+});

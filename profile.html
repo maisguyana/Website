@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My Profile | MAIS Guyana </title>
+<style>
+  :root { --radius: 18px; --muted:#070707; --bottle:#006a4e; --lav:#cfc8ee; --shadow:0 10px 26px rgb(253, 253, 253); }
+  html, body { height: 100%; margin: 0; font-family: system-ui, Arial, sans-serif; background: none; color:#070707; }
+  body { padding: 20px; }
+
+  section.container {
+    max-width: 960px; margin: 0 auto; background: #fff;
+    border: 1px solid #e5e7eb; border-radius: var(--radius); box-shadow: 0 8px 24px rgba(250, 249, 249, 0.08);
+    overflow: hidden;
+  }
+
+  header.page {
+    padding: 18px 22px; border-bottom: 1px solid #e5e7eb;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  header.page h1 { margin: 0; font-size: 1.2rem; }
+  nav.actions { display: flex; gap: 10px; }
+  .btn {
+    display:inline-block; padding:10px 14px; border-radius:12px;
+    border:1px solid #0d6efd; color:#0d6efd; background:#fff; text-decoration:none;
+  }
+  .btn-green { border:1px solid var(--bottle); color:#fff; background:var(--bottle); }
+  .btn-ghost-green { border:1px solid var(--bottle); color:var(--bottle); background:#fff; }
+  .btn[disabled]{ opacity:.6; pointer-events:none; }
+
+  main { display: grid; grid-template-columns: 1fr; gap: 20px; padding: 20px; }
+
+  article.card {
+    border: 1px solid #e5e7eb; border-radius: 14px; padding: 16px; background:#fff;
+  }
+  article.card h2 { margin: 0 0 12px; font-size: 1.15rem; }
+
+  .row { display: grid; grid-template-columns: 180px 1fr; gap: 10px; padding: 6px 0; }
+  .label { color: var(--muted); }
+  .value { font-weight: 600; }
+
+  input, select {
+    width: 100%; padding: 10px; border: 1px solid #bbb; border-radius: 10px;
+    font-size: 1rem; box-sizing: border-box;
+  }
+  .hidden { display: none !important; }
+  .msg { margin-top: 10px; min-height: 1.2em; font-size: .95rem; }
+  .msg.error { color: #b00020; }
+  .msg.ok { color: #146c43; }
+
+  section.banner {
+    border: 1px dashed #e5e7eb; border-radius: 12px; padding: 14px 16px; background: #fafafa;
+  }
+  p.name { margin: 0; font-size: 1.2rem; font-weight: 700; }
+
+  /* ====== Marketplace-look Cards for My Commodity Listing ====== */
+  section.ml-grid {
+    display:grid; gap:18px; grid-template-columns:repeat(auto-fill,minmax(280px,1fr));
+  }
+  article.produce-card{
+    position:relative; background:#fff; border:2px solid #111; border-radius:10px;
+    box-shadow: var(--shadow); overflow:hidden; transition:transform .18s ease, box-shadow .18s ease;
+    min-height:320px;
+  }
+  article.produce-card:hover{ transform: translateY(-3px); box-shadow:0 18px 42px rgba(0,0,0,.18); }
+
+  header.pc-head{
+    position:relative; background: var(--head, var(--lav)); border-bottom:2px solid #111;
+    padding:18px 22px; font-weight:900; font-size:1.6rem; text-align:left;
+    display:flex; align-items:center; gap:12px; justify-content:flex-start;
+  }
+  span.pc-title { display:inline-block; }
+
+  section.pc-thumb{
+    position:absolute; top:10px; right:12px; width:60px; height:60px;
+    background:#fff; border:6px solid #111; border-radius:50%; display:grid; place-items:center;
+    overflow:hidden; z-index:2;
+  }
+  section.pc-thumb img{ width:100%; height:100%; object-fit:cover; transform:translateY(0); transition:transform .18s ease; }
+  article.produce-card:hover section.pc-thumb img{ transform: translateY(-6px); }
+
+  section.pc-body{ padding:16px 18px 22px; min-height:210px; text-align:left; }
+  .detail-line{ display:block; margin:4px 0; font-size:14px; line-height:1.35; color:#111; }
+
+  footer.pc-footer{
+    background:#eee; border-top:2px solid #070707; padding:10px 18px;
+    display:flex; align-items:center; flex-wrap:wrap;
+    /* >>> UPDATED: put buttons at opposite ends <<< */
+    justify-content: space-between;
+  }
+  .pc-action {
+    appearance: none; border: 0; border-radius: 10px; padding: 8px 14px; font-weight: 700; cursor: pointer;
+  }
+  .pc-edit { background: var(--bottle); color:#fff; }
+  .pc-delete { background: #c1121f; color:#fff; }
+
+  /* ====== Dialogs ====== */
+  dialog#editDialog, dialog#toastDialog {
+    border: 2px solid #111; border-radius: 14px; padding: 16px; background: rgba(255,255,255,0.92);
+    box-shadow: 0 18px 42px rgba(0,0,0,.25);
+    max-width: 520px;
+  }
+  dialog#editDialog form { display:grid; gap:10px; }
+  dialog#editDialog h3 { margin: 0 0 8px; }
+  dialog::backdrop { background: rgb(253, 253, 253); } /* transparent overlay */
+
+  .dlg-row { display:grid; grid-template-columns: 140px 1fr; gap: 10px; align-items:center; }
+  .dlg-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:6px; }
+  .btn-red { background:#c1121f; color:#fff; border:0; padding:10px 14px; border-radius:10px; }
+  .btn-neutral { background:#f1f5f9; color:#111; border:1px solid #cbd5e1; padding:10px 14px; border-radius:10px; }
+</style>
+</head>
+<body>
+
+<section class="container">
+  <header class="page">
+    <h1><span style="background-color: lightgreen;">MY PROFILE</span></h1>
+    <nav class="actions">
+      <button id="editBtn" class="btn btn-green" type="button">Edit Profile</button>
+      <!-- Back to Home (loads in right pane) -->
+      <button class="btn" type="button" id="backBtn">Back to Home</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="banner">
+      <p id="name" class="name">Loading…</p>
+    </section>
+
+    <article class="card">
+      <h2><u>CONTACT INFORMATION</u></h2>
+      <section id="ro-contact">
+        <p class="row"><span class="label">Email</span><span class="value" id="ro-email">—</span></p>
+        <p class="row"><span class="label">Telephone</span><span class="value" id="ro-phone">—</span></p>
+        <p class="row"><span class="label">Region</span><span class="value" id="ro-region">—</span></p>
+        <p class="row"><span class="label">Document ID</span><span class="value" id="ro-docid">—</span></p>
+      </section>
+
+      <section id="ed-contact" class="hidden">
+        <p class="row"><span class="label">First Name</span><span><input id="ed-fname" type="text" placeholder="First name" /></span></p>
+        <p class="row"><span class="label">Last Name</span><span><input id="ed-lname" type="text" placeholder="Last name" /></span></p>
+        <p class="row"><span class="label">Telephone</span><span><input id="ed-phone" type="tel" placeholder="Digits only" inputmode="numeric" /></span></p>
+        <p class="row"><span class="label">Region</span><span>
+          <select id="ed-region">
+            <option value="">Select region…</option>
+            <option value="1">Region 1</option><option value="2">Region 2</option>
+            <option value="3">Region 3</option><option value="4">Region 4</option>
+            <option value="5">Region 5</option><option value="6">Region 6</option>
+            <option value="7">Region 7</option><option value="8">Region 8</option>
+            <option value="9">Region 9</option><option value="10">Region 10</option>
+          </select>
+        </span></p>
+        <p class="msg" id="contactMsg"></p>
+      </section>
+    </article>
+
+    <article class="card">
+      <h2><u>TRANSPORTATION DETAILS</u></h2>
+      <section id="ro-transport" class="row">
+        <span class="label">Options</span><span class="value" id="ro-transport-val">—</span>
+      </section>
+      <section id="ed-transport" class="hidden">
+        <p class="row"><span class="label">Option 1</span><span>
+          <select id="t1"><option value="">— None —</option><option>Air</option><option>Water</option><option>Land</option></select>
+        </span></p>
+        <p class="row"><span class="label">Option 2</span><span>
+          <select id="t2"><option value="">— None —</option><option>Air</option><option>Water</option><option>Land</option></select>
+        </span></p>
+        <p class="row"><span class="label">Option 3</span><span>
+          <select id="t3"><option value="">— None —</option><option>Air</option><option>Water</option><option>Land</option></select>
+        </span></p>
+        <p class="msg" id="transportMsg"></p>
+      </section>
+    </article>
+
+    <section id="editActions" class="hidden" style="display:flex;gap:10px;">
+      <button id="saveBtn" class="btn btn-green" type="button">Save Changes</button>
+      <button id="cancelBtn" class="btn btn-ghost-green" type="button">Cancel</button>
+      <span class="msg" id="formMsg" aria-live="polite"></span>
+    </section>
+
+    <!-- My Commodity Listing -->
+    <article class="card" aria-live="polite">
+      <h2><u>MY COMMODITY LISTINGS</u></h2>
+      <p id="ml-status" class="label" style="margin-bottom:6px;">Loading listings…</p>
+      <section id="ml-grid" class="ml-grid" role="list"></section>
+      <p id="ml-empty" class="msg" style="display:none;">No listings found for your account.</p>
+    </article>
+  </main>
+</section>
+
+<!-- Edit dialog -->
+<dialog id="editDialog">
+  <h3>Edit Listing</h3>
+  <form method="dialog" id="editForm">
+    <input type="hidden" id="dlg-id" />
+    <p class="dlg-row"><label for="dlg-veg">Vegetables</label><input id="dlg-veg" type="text" required /></p>
+    <p class="dlg-row"><label for="dlg-price">Price</label><input id="dlg-price" type="number" step="0.01" /></p>
+    <p class="dlg-row"><label for="dlg-qty">Quantity</label><input id="dlg-qty" type="number" step="1" /></p>
+    <p class="dlg-row"><label for="dlg-unit">Unit</label>
+      <select id="dlg-unit">
+        <option value="">—</option>
+        <option>Bags</option><option>KG</option><option>Tons</option><option>Crates</option>
+      </select>
+    </p>
+    <p class="dlg-row"><label for="dlg-region">Region</label><input id="dlg-region" type="number" min="1" max="10" /></p>
+    <p class="dlg-row"><label for="dlg-status">Status</label><input id="dlg-status" type="text" /></p>
+    <section class="dlg-actions">
+      <button type="button" class="btn-neutral" id="dlg-cancel">Cancel</button>
+      <button type="submit" class="btn-green" id="dlg-save">Save</button>
+    </section>
+  </form>
+</dialog>
+
+<!-- Toast dialog -->
+<dialog id="toastDialog">
+  <p id="toastMsg">Done.</p>
+</dialog>
+
+<script type="module">
+  try { window.parent?.sessionStorage?.setItem('iframe:last', 'profile.html'); } catch {}
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+  import { getFirestore, collection, query, where, getDocs, limit, doc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyA41d1Gg3t5CSQ1zUp600Wu3Us0_y38dDY",
+    authDomain: "maisguyana-e4eed.firebaseapp.com",
+    databaseURL: "https://maisguyana-e4eed.firebaseio.com",
+    projectId: "maisguyana-e4eed",
+    storageBucket: "maisguyana-e4eed.firebasestorage.app",
+    messagingSenderId: "205024373259",
+    appId: "1:205024373259:web:4a68c0971488f90773750e"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db  = getFirestore(app);
+
+  const $ = (s) => document.querySelector(s);
+
+  /* View refs */
+  const nameEl = $("#name");
+  const roEmail = $("#ro-email");
+  const roPhone = $("#ro-phone");
+  const roRegion = $("#ro-region");
+  const roDocId = $("#ro-docid");
+  const roTransportVal = $("#ro-transport-val");
+
+  /* Edit refs */
+  const editBtn = $("#editBtn");
+  const saveBtn = $("#saveBtn");
+  const cancelBtn = $("#cancelBtn");
+  const roContact = $("#ro-contact");
+  const edContact = $("#ed-contact");
+  const roTransport = $("#ro-transport");
+  const edTransport = $("#ed-transport");
+  const editActions = $("#editActions");
+  const contactMsg = $("#contactMsg");
+  const transportMsg = $("#transportMsg");
+  const formMsg = $("#formMsg");
+
+  const edF = $("#ed-fname");
+  const edL = $("#ed-lname");
+  const edPhone = $("#ed-phone");
+  const edRegion = $("#ed-region");
+  const t1 = $("#t1"), t2 = $("#t2"), t3 = $("#t3");
+
+  /* My Listings refs */
+  const mlGrid = $("#ml-grid");
+  const mlEmpty = $("#ml-empty");
+  const mlStatus = $("#ml-status");
+
+  /* Dialogs */
+  const editDialog = $("#editDialog");
+  const editForm = $("#editForm");
+  const dlgId = $("#dlg-id");
+  const dlgVeg = $("#dlg-veg");
+  const dlgPrice = $("#dlg-price");
+  const dlgQty = $("#dlg-qty");
+  const dlgUnit = $("#dlg-unit");
+  const dlgRegion = $("#dlg-region");
+  const dlgStatus = $("#dlg-status");
+  const dlgCancel = $("#dlg-cancel");
+  const toastDialog = $("#toastDialog");
+  const toastMsg = $("#toastMsg");
+
+  let userDocId = null;
+  let originalData = null;
+
+  function setEditMode(on) {
+    roContact.classList.toggle("hidden", on);
+    roTransport.classList.toggle("hidden", on);
+    edContact.classList.toggle("hidden", !on);
+    edTransport.classList.toggle("hidden", !on);
+    editActions.classList.toggle("hidden", !on);
+    editBtn.disabled = on;
+    formMsg.textContent = "";
+    contactMsg.textContent = "";
+    transportMsg.textContent = "";
+  }
+
+  function isAlphaName(v){ return /^[A-Za-zÀ-ÖØ-öø-ÿ' -]{1,50}$/.test(v.trim()); }
+  function isTelDigits(v){ return v==="" || /^[0-9]{7,15}$/.test(v); }
+  function isRegion(v){ const n=Number(v); return Number.isInteger(n)&&n>=1&&n<=10; }
+  function atLeastOneTransport(a){ return a.filter(Boolean).length>=1; }
+
+  function fillReadOnly(data){
+    const fullName = `${data.FName||""} ${data.LName||""}`.trim() || "—";
+    nameEl.textContent = fullName;
+    roEmail.textContent = data.Email || "—";
+    roPhone.textContent = data.Telephone || "—";
+    roRegion.textContent = (data.Region != null) ? `Region ${data.Region}` : "—";
+    roDocId.textContent = userDocId || "—";
+    roTransportVal.textContent = (Array.isArray(data.Transportation) && data.Transportation.length)
+      ? data.Transportation.join(", ")
+      : "—";
+  }
+  function fillEditFields(data){
+    edF.value = data.FName || "";
+    edL.value = data.LName || "";
+    edPhone.value = data.Telephone || "";
+    edRegion.value = (data.Region != null ? String(data.Region) : "");
+    const arr = Array.isArray(data.Transportation) ? data.Transportation : [];
+    t1.value = arr[0] || ""; t2.value = arr[1] || ""; t3.value = arr[2] || "";
+  }
+  function resetEdits(){
+    if (originalData) fillEditFields(originalData);
+    contactMsg.textContent = "";
+    transportMsg.textContent = "";
+    formMsg.textContent = "";
+  }
+
+  function escapeHTML(s){ return (s||"").toString().replace(/[&<>"']/g, m=>({"&":"&amp;","<":"&lt;"," >":"&gt;","\"":"&quot;","'":"&#39;"}[m])); }
+  function toPrice(v){ const n = Number(v); return Number.isFinite(n) ? `$${n.toFixed(2)}` : (v ?? "—"); }
+  function regionLabel(x){ const r = x.Region ?? x.region ?? ""; return r ? `Region ${r}` : "—"; }
+
+  function headColorFor(veg){
+    const s = String(veg||"").trim().toLowerCase();
+    const singular = ({tomatoes:'tomato', potatoes:'potato', pumpkins:'pumpkin', rices:'rice'})[s] || s;
+    const COLOR_MAP = { rice: 'lavender', tomatoes: '#ffd54f', tomato:'#ffd54f', potato: '#e0b0ff', pumpkin: '#f0df98' };
+    return COLOR_MAP[singular] || null;
+  }
+
+  function pluralizeForImage(word){
+    const w = (word||"").toLowerCase();
+    const exceptions = { tomato:"Tomatoes", potato:"Potatoes", cassava:"Cassavas", taro:"Taros" };
+    if (exceptions[w]) return exceptions[w];
+    if (/(s|x|z|ch|sh)$/.test(w)) return w.charAt(0).toUpperCase()+w.slice(1)+"es";
+    if (/[bcdfghjklmnpqrstvwxyz]y$/.test(w)) return w.charAt(0).toUpperCase()+w.slice(1,-1)+"ies";
+    return w.charAt(0).toUpperCase()+w.slice(1)+"s";
+  }
+  function getImagePathFromVegetable(vegetableName){
+    if(!vegetableName) return "Image/placeholder.png";
+    const clean = vegetableName.trim();
+    const map = {
+      potato:"Potatoes.png", potatoes:"Potatoes.png",
+      tomatoes:"Tomatoes.png", tomato:"Tomatoes.png",
+      rice:"Rice.png",
+      pumpkin:"Pumpkin.png",
+      banana:"Banana.png", bananas:"Banana.png",
+      bora:"Bora.png",
+      eggplant:"Eggplant.png",
+      plantains:"Plantains.png"
+    };
+    const key = clean.toLowerCase();
+    const file = map[key] || `${pluralizeForImage(clean)}.png`;
+    return `Image/${file}`;
+  }
+  function openInRightPane(url){
+    try{
+      const parentDoc = window.parent?.document;
+      const iframe = parentDoc?.querySelector('.content-iframe') ||
+                     parentDoc?.querySelector('iframe[name="contentFrame"]') ||
+                     parentDoc?.getElementById('content');
+      if (iframe) { iframe.src = url; return; }
+    }catch(_){}
+    window.location.href = url;
+  }
+
+  function renderListings(items){
+    mlGrid.innerHTML = "";
+    if (!items.length){ mlStatus.textContent = "0 items"; mlEmpty.style.display = "block"; return; }
+    mlStatus.textContent = `${items.length} item${items.length===1?"":"s"}`; mlEmpty.style.display = "none";
+
+    for (const x of items){
+      const id = x.id;
+      const vegName = (x.Vegetables || x.Vegetable || x.Name || x.Item || "").toString();
+      const imgSrc  = getImagePathFromVegetable(vegName);
+      const headClr = headColorFor(vegName);
+      const priceStr  = toPrice(x.Price);
+      const qtyStr    = x.Quantity!=null ? String(x.Quantity) : "—";
+      const unitStr   = x.Unit ?? x.unit ?? "—";
+      const regionStr = regionLabel(x);
+      const statusStr = x.Status || "—";
+
+      const card = document.createElement("article");
+      card.className = "produce-card";
+      if (headClr) card.style.setProperty('--head', headClr);
+      card.setAttribute("role","listitem");
+
+      const head = document.createElement("header");
+      head.className = "pc-head";
+      const title = document.createElement("span");
+      title.className = "pc-title";
+      title.textContent = vegName || "—";
+
+      const thumb = document.createElement("section");
+      thumb.className = "pc-thumb";
+      thumb.innerHTML = `<img src="${imgSrc}" alt="${escapeHTML(vegName||'produce')}" onerror="this.onerror=null;this.src='Image/placeholder.png'">`;
+
+      const body = document.createElement("section");
+      body.className = "pc-body";
+      body.innerHTML = `
+        <span class="detail-line"><b>Produce:</b> ${escapeHTML(vegName||"—")}</span>
+        <span class="detail-line"><b>Price:</b> ${escapeHTML(priceStr)}</span>
+        <span class="detail-line"><b>Quantity:</b> ${escapeHTML(qtyStr)}</span>
+        <span class="detail-line"><b>Unit:</b> ${escapeHTML(unitStr)}</span>
+        <span class="detail-line"><b>Region:</b> ${escapeHTML(regionStr)}</span>
+        <span class="detail-line"><b>Status:</b> ${escapeHTML(statusStr)}</span>
+      `;
+
+      const foot = document.createElement("footer");
+      foot.className = "pc-footer";
+      const editBtn = document.createElement("button");
+      editBtn.type = "button"; editBtn.className = "pc-action pc-edit"; editBtn.textContent = "Edit";
+      const delBtn = document.createElement("button");
+      delBtn.type = "button"; delBtn.className = "pc-action pc-delete"; delBtn.textContent = "Delete";
+
+      // Edit handler: open dialog pre-filled
+      editBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        dlgId.value = id;
+        dlgVeg.value = vegName || "";
+        dlgPrice.value = (Number(x.Price) || x.Price || "").toString().replace(/^\$/, "");
+        dlgQty.value = x.Quantity ?? "";
+        dlgUnit.value = unitStr === "—" ? "" : unitStr;
+        dlgRegion.value = (x.Region ?? "");
+        dlgStatus.value = statusStr === "—" ? "" : statusStr;
+        editDialog.showModal();
+      });
+
+      // Delete handler
+      delBtn.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        try{
+          await deleteDoc(doc(db, "CommodityListings", id));
+          card.remove();
+          showToast("Record deleted");
+          // Update count
+          const left = mlGrid.querySelectorAll("article.produce-card").length;
+          mlStatus.textContent = `${left} item${left===1?"":"s"}`;
+          if (!left) mlEmpty.style.display = "block";
+        }catch(err){
+          showToast("Delete failed");
+          console.warn(err);
+        }
+      });
+
+      head.append(title, thumb);
+      foot.append(editBtn, delBtn);
+      card.append(head, body, foot);
+
+      // Click card to open details (unchanged)
+      card.addEventListener("click", () => openInRightPane(`details.html?id=${encodeURIComponent(id)}`));
+
+      mlGrid.appendChild(card);
+    }
+  }
+
+  async function loadUserListings(email){
+    try{
+      mlStatus.textContent = "Loading listings…";
+      const qy = query(collection(db,"CommodityListings"), where("Email Address","==", email));
+      const snap = await getDocs(qy);
+      const items = [];
+      snap.forEach(d => items.push({ id: d.id, ...d.data() }));
+      renderListings(items);
+    }catch(e){
+      console.warn("Failed to load listings:", e);
+      mlStatus.textContent = "Failed to load listings";
+      mlEmpty.style.display = "block";
+    }
+  }
+onAuthStateChanged(auth, async (user) => {
+    if (!user) { location.href = "index.html"; return; }
+
+    try {
+      const q = query(collection(db, "users"), where("AuthUID", "==", user.uid), limit(1));
+      const snap = await getDocs(q);
+      if (snap.empty) {
+        nameEl.textContent = "Profile not found.";
+        editBtn.disabled = true;
+      } else {
+        const docSnap = snap.docs[0];
+        userDocId = docSnap.id;
+        originalData = docSnap.data();
+        fillReadOnly(originalData);
+        fillEditFields(originalData);
+      }
+    } catch (e) {
+      console.error(e);
+      nameEl.textContent = "Error loading profile.";
+    }
+
+    await loadUserListings(user.email);
+  });
+
+  editBtn.addEventListener("click", () => setEditMode(true));
+  cancelBtn.addEventListener("click", () => { resetEdits(); setEditMode(false); });
+
+  saveBtn.addEventListener("click", async () => {
+    contactMsg.textContent = ""; transportMsg.textContent = ""; formMsg.textContent = "";
+
+    const FName = edF.value.trim();
+    const LName = edL.value.trim();
+    const Telephone = edPhone.value.trim();
+    const Region = edRegion.value;
+    const Transportation = [t1.value || "", t2.value || "", t3.value || ""].filter(Boolean);
+
+    if (!isAlphaName(FName)) { contactMsg.textContent = "First name must be alphabetic (letters, spaces, ' or -)."; return; }
+    if (!isAlphaName(LName)) { contactMsg.textContent = "Last name must be alphabetic (letters, spaces, ' or -)."; return; }
+    if (!isTelDigits(Telephone)) { contactMsg.textContent = "Telephone must be digits only (7–15)."; return; }
+    if (!isRegion(Region)) { contactMsg.textContent = "Please select a region (1–10)."; return; }
+    if (!atLeastOneTransport(Transportation)) { transportMsg.textContent = "Select at least one transportation option."; return; }
+
+    try {
+      saveBtn.disabled = true;
+      await updateDoc(doc(db, "users", userDocId), {
+        FName, LName,
+        Telephone: Telephone || null,
+        Region: Number(Region),
+        Transportation
+      });
+      formMsg.textContent = "Profile updated."; formMsg.classList.add("ok");
+      originalData = { ...originalData, FName, LName, Telephone: Telephone || null, Region: Number(Region), Transportation };
+      fillReadOnly(originalData);
+      setEditMode(false);
+    } catch (e) {
+      console.error(e);
+      formMsg.textContent = "Failed to update profile.";
+      formMsg.classList.add("error");
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+
+  // Edit dialog handlers
+  dlgCancel.addEventListener("click", () => editDialog.close());
+  editForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const id = dlgId.value;
+    try{
+      const payload = {
+        Vegetables: dlgVeg.value || null,
+        Price: dlgPrice.value ? Number(dlgPrice.value) : null,
+        Quantity: dlgQty.value ? Number(dlgQty.value) : null,
+        Unit: dlgUnit.value || null,
+        Region: dlgRegion.value ? Number(dlgRegion.value) : null,
+        Status: dlgStatus.value || null
+      };
+      await updateDoc(doc(db, "CommodityListings", id), payload);
+      editDialog.close();
+      await loadUserListings(roEmail.textContent || "");
+      showToast("Changes saved");
+    }catch(err){
+      console.warn(err);
+      showToast("Save failed");
+    }
+  });
+
+  // Back to Home -> right pane
+  $("#backBtn").addEventListener("click", () => {
+    try {
+      const parentDoc = window.parent?.document;
+      const iframe = parentDoc?.querySelector('.content-iframe') ||
+                     parentDoc?.querySelector('iframe[name="contentFrame"]') ||
+                     parentDoc?.getElementById('content');
+      if (iframe) { iframe.src = "home.html"; }
+      else { window.location.href = "home.html"; }
+    } catch {
+      window.location.href = "home.html";
+    }
+  });
+
+  // Toast helper
+  function showToast(message){
+    toastMsg.textContent = message;
+    try { toastDialog.showModal(); } catch { /* ignore */ }
+    setTimeout(()=>{ try{ toastDialog.close(); }catch{} }, 1600);
+  }
+  
+  
+  // Replace your existing onAuthStateChanged(...) block with this:
+  window.addEventListener('load', () => {
+    onAuthStateChanged(auth, (u) => {
+      if (!u) {
+        // Redirect after the page has fully loaded to avoid visual jank
+        setTimeout(() => { window.location.replace("index.html"); }, 0);
+        return;
+      }
+      me = u;
+
+      // Let the page paint first, then start subscriptions
+      requestAnimationFrame(() => {
+        showInbox();
+        startInbox();
+      });
+    });
+  });
+</script>
+</script>
+
+</body>
+</html>

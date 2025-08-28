@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Marketplace Commodity Listings</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <style>
+    :root {
+      --bg:#f6f8fb;
+      --ink:#0f172a;
+      --muted:#6b7280;
+      --lav:#cfc8ee;
+      --shadow:0 10px 26px rgba(0,0,0,.12);
+
+      /* Session-tunable UI variables */
+      --ui-zoom: 1;        /* 0.85–1.25 via slider */
+      --card-min: 280px;   /* 220–420px via slider */
+
+      /* Mobile card height target (one-at-a-time viewing) */
+      --card-mobile-minh: calc(100dvh - 200px); /* header+filters allowance */
+
+      /* Keep your existing accent for buttons */
+      --accent:#006a4e; /* bottle green */
+    }
+
+    html,body { margin:0; font-family: system-ui, Arial, sans-serif; background:var(--bg); color:var(--ink); }
+
+    /* Scale the whole page nicely around the top-center */
+    .scaler{
+      transform: scale(var(--ui-zoom));
+      transform-origin: top center;
+      width: calc(100% / var(--ui-zoom));   /* keep content fitting viewport */
+      overflow-x: clip;
+      margin: 0 auto;
+      display:block;
+    }
+
+    .wrap { max-width:1200px; margin:24px auto; padding:16px; display:grid; gap:16px; }
+
+    .headerRow{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+    .headerRow h1{margin:0;font-size:1.35rem}
+    .meta{color:var(--muted)}
+
+    /* Filter Panel */
+    .filterBar{
+      display:grid; grid-template-columns: 1fr 220px auto auto; gap:10px;
+      background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:12px;
+      box-shadow:0 6px 18px rgba(0,0,0,.06);
+    }
+    .filterBar h2{ grid-column:1/-1; margin:0 0 4px; font-size:1.05rem; font-weight:800; color:#111 }
+    .filterBar input[type="search"], .filterBar select{
+      padding:10px 12px; border:1px solid #cbd5e1; border-radius:10px; font:inherit; outline:none;
+    }
+
+    /* Buttons (kept as in your current file) */
+    .btn{
+      padding:10px 16px; border:0; border-radius:10px; font-weight:700; cursor:pointer;
+      box-shadow:0 3px 10px rgba(0,0,0,.12); transition:transform .15s, box-shadow .15s;
+      background: var(--accent); color:#fff;
+    }
+    .btn:hover{ transform:translateY(-1px); box-shadow:0 8px 20px rgba(0,0,0,.18); background:#005940; }
+    .btn-reset{ background:#fff; color:var(--accent); border:2px solid var(--accent); }
+    .btn-reset:hover{ background:#e6f2ef; }
+
+    .postBtn{
+      background: var(--accent); color:#fff; font-weight:700;
+      padding:12px 24px; border:0; border-radius:12px; cursor:pointer;
+      box-shadow:0 4px 12px rgba(0,0,0,.2); transition:transform .2s, box-shadow .2s
+    }
+    .postBtn:hover{ transform:translateY(-2px); box-shadow:0 8px 20px rgba(0,0,0,.3); background:#005940; }
+
+    /* Cards grid — matched to marketplaceold.html */
+    .grid{
+      display:grid; gap:18px;
+      grid-template-columns:repeat(auto-fill,minmax(var(--card-min),1fr));
+    }
+
+    .empty{ color:var(--muted); text-align:center; padding:28px 0; }
+
+    /* Card styling — matched to marketplaceold.html */
+    .produce-card{
+      position:relative; background:#fff; border:2px solid #111; border-radius:10px;
+      box-shadow: var(--shadow); overflow:hidden; cursor:pointer; transition:transform .18s ease, box-shadow .18s ease;
+      min-height:320px; /* desktop/tablet default */
+    }
+    .produce-card:hover{ transform: translateY(-3px); box-shadow:0 18px 42px rgba(0,0,0,.18); }
+
+    .pc-head{
+      position:relative; background: var(--head, var(--lav)); border-bottom:2px solid #111;
+      padding:18px 22px; font-weight:900; font-size:1.6rem; text-align:left; display: flex;
+      align-items: center; gap: 12px; justify-content: flex-start;
+    }
+    .pc-head span, .pc-head h3{ text-align:left; display:inline-block; }
+
+    .pc-thumb{
+      position:absolute; top:10px; right:12px; width:60px; height:60px;
+      background:#fff; border:6px solid #111; border-radius:50%; display:grid; place-items:center;
+      overflow:hidden; z-index:2; flex-shrink:0;
+    }
+    .pc-thumb img{ width:100%; height:100%; object-fit:cover; transform:translateY(0); transition:transform .18s ease; }
+    .produce-card:hover .pc-thumb img{ transform: translateY(-6px); }
+
+    .pc-body{ padding:16px 18px 22px; text-align:left; }
+    .pc-body .detail-line{ display:block; margin:4px 0; font-size:14px; line-height:1.35; color:#111; }
+
+    .produce-card:focus-visible{ outline:3px solid #6d28d9; outline-offset:2px }
+
+    /* Next */
+    .next-label{ display:block; margin-top:8px; color:#333; font-weight:600; }
+    .next-link{ display:inline-block; border:0; background:none; padding:0; margin:0; color:#2563eb; text-decoration:underline; cursor:pointer; font-weight:600; }
+    .next-link:hover{ text-decoration:none }
+
+    /* Card footer */
+    .pc-footer{
+      background:#eee; border-top:2px solid #070707; padding:10px 18px;
+      display:flex; flex-direction:column; align-items:flex-start; gap:4px;
+      font-size:13px; color:#111;
+    }
+    .pc-footer .label{ font-weight:700; margin-right:4px; }
+
+    /* Display controls — hidden by default (PC), shown only on mobile/tablet */
+    .display-controls{
+      display:none;           /* HIDE on PC / larger screens */
+      align-items:center; gap:12px; flex-wrap:wrap;
+      font-size:12.5px; color:#334155
+    }
+    .display-controls label{ display:flex; align-items:center; gap:6px }
+    .display-controls input[type="range"]{ accent-color:#2563eb }
+
+    /* ===== Mobile layout (matched to marketplaceold.html): keep auto-fill columns, tall cards with snap-align ===== */
+    @media (max-width: 768px){
+      .display-controls{ display:flex; } /* SHOW sliders on phones/smaller tablets */
+      .filterBar{ grid-template-columns: 1fr; }
+      .grid {
+        display: grid;
+        gap: 18px;
+        grid-template-columns: repeat(auto-fill, minmax(var(--card-min), 1fr));
+      }
+      .produce-card{
+        min-height: clamp(460px, var(--card-mobile-minh), 100dvh);
+        scroll-snap-align: start;         /* each card locks at top edge */
+        border-radius: 14px;
+      }
+      .pc-body{ min-height: 46vh; }       /* give body room when headers are tall */
+      body{ padding-bottom: env(safe-area-inset-bottom); }
+    }
+  </style>
+</head>
+<body>
+  <!-- scaler wrapper -->
+  <div class="scaler" id="scaler">
+    <div class="wrap">
+      <div class="headerRow">
+        <h1>Commodity Listings</h1>
+        <small class="meta" id="countMeta">Loading…</small>
+      </div>
+
+      <!-- Display controls -->
+      <section class="display-controls" aria-label="Display settings">
+        <label for="zoomRange" title="Scale the page for this device">Page zoom
+          <input id="zoomRange" type="range" min="0.85" max="1.25" step="0.01" value="1.00" />
+        </label>
+        <label for="sizeRange" title="Control how many cards fit per row (desktop)">
+          Card size
+          <input id="sizeRange" type="range" min="220" max="420" step="10" value="280" />
+        </label>
+      </section>
+
+      <!-- Filter Section -->
+      <section class="filterBar" aria-label="Find Commodities">
+        <h2>Find Commodities</h2>
+        <input id="q" type="search" placeholder="Search by name (e.g., Tomato, Potato, Rice)…" />
+        <select id="sort">
+          <option value="az">Alphabetical A–Z</option>
+          <option value="za">Alphabetical Z–A</option>
+          <option value="lohi">Price: Low → High</option>
+          <option value="hilo">Price: High → Low</option>
+        </select>
+        <button id="apply" class="btn btn-apply">Search</button>
+        <button id="reset" class="btn btn-reset" type="button">Reset & Reload</button>
+      </section>
+
+      <div style="margin-bottom:12px">
+        <button class="postBtn" type="button" onclick="(function(){
+          try{
+             const KEY='iframe:last';
+             parent.sessionStorage.setItem(KEY,'new-listing.html');
+             const f = parent.document.querySelector('.content-iframe') || parent.document.querySelector('iframe[name=&quot;contentFrame&quot;]');
+             if (f) { f.src='new-listing.html'; return; }
+          }catch(e){}
+          // Fallback if not in iframe
+          window.location.href='new-listing.html';
+        })()">Post Your Listing</button>
+      </div>
+
+      <h2>All Current Commodity Listings:</h2>
+
+      <div id="list" class="grid" role="list"></div>
+      <div id="empty" class="empty" style="display:none;">
+        No listings found.<br>
+        <small id="hint" style="display:block;margin-top:6px;"></small>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    /* ============== Firebase ============== */
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getFirestore, collection, getDocs, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA41d1Gg3t5CSQ1zUp600Wu3Us0_y38dDY",
+      authDomain: "maisguyana-e4eed.firebaseapp.com",
+      databaseURL: "https://maisguyana-e4eed.firebaseio.com",
+      projectId: "maisguyana-e4eed",
+      storageBucket: "maisguyana-e4eed.firebasestorage.app",
+      messagingSenderId: "205024373259",
+      appId: "1:205024373259:web:4a68c0971488f90773750e"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db  = getFirestore(app);
+
+    /* ============== Helpers ============== */
+    const $ = (id)=>document.getElementById(id);
+    function escapeHTML(s){ return (s||"").toString().replace(/[&<>"']/g, m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
+
+    function openInRightPane(url){
+      const parentDoc = window.parent?.document;
+      const candidates = ["content","rightFrame","mainFrame","contentFrame"];
+      for(const id of candidates){
+        const iframe = parentDoc?.getElementById(id) || parentDoc?.querySelector(`iframe[name="${id}"]`);
+        if(iframe){ iframe.src = url; return; }
+      }
+      window.location.href = url;
+    }
+   
+    function normalizedUnit(x){
+    const candidates = [
+    x.Unit, x.unit,
+    x.UnitOfMeasure, x.unitOfMeasure,
+    x.UoM, x.uom,
+    x.PriceUnit, x.priceUnit,
+    x.Measure, x.measure,
+    x.QuantityUnit, x.quantityUnit
+   ];
+   
+   
+   
+    for (const v of candidates){
+    if (v != null && String(v).trim()) return String(v).trim();
+  }
+    return null;
+  }
+
+
+
+
+
+    // Image resolver
+    function toTitleCase(s){ return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase(); }
+    function pluralizeForImage(word){
+      const w = word.toLowerCase();
+      const exceptions = { tomato:"Tomatoes", potato:"Potatoes", cassava:"Cassavas", taro:"Taros" };
+      if (exceptions[w]) return exceptions[w];
+      if (/(s|x|z|ch|sh)$/.test(w)) return toTitleCase(w) + "es";
+      if (/[bcdfghjklmnpqrstvwxyz]y$/.test(w)) return toTitleCase(w.slice(0, -1) + "ies");
+      return toTitleCase(w) + "s";
+    }
+    function getImagePathFromVegetable(vegetableName){
+      if(!vegetableName) return "Image/placeholder.png";
+      const clean = vegetableName.trim();
+      const map = {
+        potato:"Potatoes.png", Potatoes:"Potatoes.png",
+        tomatoes:"Tomatoes.png", Tomatoes:"Tomatoes.png",
+        rice:"Rice.png", Rice:"Rice.png",
+        pumpkin:"Pumpkin.png", Pumpkin:"Pumpkin.png",
+        banana:"Banana.png", Bnana:"Banana.png",
+        bananas:"Banana.png", Bananas:"Banana.png",
+        bora:"Bora.png", Bora:"Bora.png",
+        eggplant:"Eggplant.png", Eggplant:"eggplant.png",
+        plantains:"Plantains.png", Plantains:"Plantains.png"
+      };
+      const key = clean.toLowerCase();
+      const file = map[key] || `${pluralizeForImage(clean)}.png`;
+      return `Image/${file}`;
+    }
+    function imgOnError(e){ if (e.target.dataset.fallbackApplied) return; e.target.dataset.fallbackApplied = "1"; e.target.src = "Image/placeholder.png"; }
+
+    // Header color resolver
+    function getHeadColorFromVegetable(name){
+      if(!name) return null;
+      const s = String(name).trim().toLowerCase();
+      const singular = ({tomatoes:'tomato', potatoes:'potato', pumpkins:'pumpkin', rices:'rice'})[s] || s;
+      const COLOR_MAP = {
+        rice:      'lavender',
+        tomato:    '#ffff33',
+        tomatoes:  '#ffff33',
+        potato:    '#e0b0ff',
+        pumpkin:   '#f0df98',
+        banana:    '#f0gf98',
+        bora:      '#33ff66',
+        eggplant:  '#ff0099'
+      };
+      return COLOR_MAP[singular] || null;
+    }
+
+    // Robust "Next" extractor
+    function extractNextValue(rec){
+      if(!rec || typeof rec!=='object') return null;
+      const candidates = [
+        rec.Next, rec.next, rec.NextItem, rec.nextItem, rec.NextName, rec.nextName,
+        rec?.Next?.name, rec?.next?.name, rec?.Next?.title, rec?.next?.title, rec?.Next?.value, rec?.next?.value
+      ];
+      for (const v of candidates){ const got = coerceNext(v); if (got) return got; }
+      for (const k of Object.keys(rec)){ if (/^next(\s|_|-)?(item|name|step)?$/i.test(k)){ const got = coerceNext(rec[k]); if (got) return got; } }
+      return null;
+    }
+    function coerceNext(v){
+      if (v==null) return null;
+      if (typeof v === 'string') return v.trim() || null;
+      if (typeof v === 'number') return String(v);
+      if (Array.isArray(v)){
+        const parts = v.map(el => typeof el==='string'? el.trim() :
+          typeof el==='number'? String(el) :
+          (el && typeof el==='object')? String(el.name||el.title||el.value||'').trim() : ''
+        ).filter(Boolean);
+        return parts.length ? parts.join(', ') : null;
+      }
+      if (typeof v === 'object') return String(v.name||v.title||v.value||'').trim() || null;
+      return null;
+    }
+
+    /* ---- Time formatting helpers ---- */
+    function pad2(n){ return String(n).padStart(2,"0"); }
+    const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+    /** Accepts Firestore Timestamp, {seconds}, millis, Date, or ISO string */
+    function asDate(v){
+      if(!v) return null;
+      if (typeof v?.toDate === "function") return v.toDate(); // Firestore Timestamp
+      if (typeof v === "object" && Number.isFinite(v.seconds)) return new Date(v.seconds * 1000);
+      if (typeof v === "number") return new Date(v);
+      if (typeof v === "string") return new Date(v);
+      if (v instanceof Date) return v;
+      return null;
+    }
+
+    function formatListingTime(value){
+      const d = asDate(value);
+      if (!d || isNaN(d.getTime())) return { time:"—", date:"—" };
+      const time = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+      const date = `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+      return { time, date };
+    }
+
+    // UI
+    const qEl=$("q"), sortEl=$("sort"), applyEl=$("apply"), resetEl=$("reset");
+    resetEl.addEventListener("click", ()=> location.reload());
+    applyEl.addEventListener("click", applyFilter);
+
+    const listEl=$("list"), emptyEl=$("empty"), hintEl=$("hint"), countEl=$("countMeta");
+    let allItems=[], viewItems=[];
+
+    function getDisplayName(x){ return (x.Vegetables || x.Vegetable || x.Name || x.Item || x.id || "").toString(); }
+    function regionLabel(x){ const r = x.Region ?? x.region ?? ""; return r ? `Region ${r}` : "—"; }
+
+    function render(items){
+      countEl.textContent = `${items.length} item${items.length===1?"":"s"}`;
+      listEl.innerHTML = "";
+      emptyEl.style.display = items.length ? "none" : "block";
+
+      for(const x of items){
+        const vegName   = getDisplayName(x);
+        const imgSrc    = getImagePathFromVegetable(vegName);
+        const headClr   = getHeadColorFromVegetable(vegName);
+        const userName  = x._resolvedUser || x.PostedBy || "—";
+        const commodity = x._resolvedCommodity || x.commodityRef || "—";
+        const priceStr  = isFinite(x.Price) ? `$${Number(x.Price).toFixed(2)}` : "—";
+		const unitStr   = normalizedUnit(x) || "—";
+        const regionStr = regionLabel(x);
+        const statusStr = x.Status || "—";
+        const qtyStr    = x.Quantity!=null ? String(x.Quantity) : "—";
+        const nextText  = extractNextValue(x);
+
+        const bodyHTML = `
+          <span class="detail-line"><b>Produce:</b> ${escapeHTML(vegName)}</span>
+          <span class="detail-line"><b>Price:</b> ${escapeHTML(priceStr)}</span>
+		  <span class="detail-line"><b>Unit:</b> ${escapeHTML(unitStr)}</span>
+          <span class="detail-line"><b>Quantity:</b> ${escapeHTML(qtyStr)}</span>
+          <span class="detail-line"><b>Region:</b> ${escapeHTML(regionStr)}</span>
+          <span class="detail-line"><b>Status:</b> ${escapeHTML(statusStr)}</span>
+          ${nextText ? `<span class="next-label">Next: <a href="#" class="next-link" data-next="${encodeURIComponent(nextText)}">${escapeHTML(nextText)}</a></span>` : "" }
+        `;
+        const when = formatListingTime(x.Time);
+        const card = document.createElement("article");
+        card.className = "produce-card";
+        if (headClr) card.style.setProperty('--head', headClr);
+        card.setAttribute("tabindex","0");
+        card.setAttribute("role","listitem");
+        card.innerHTML = `
+          <div class="pc-head">
+            <div class="pc-thumb">
+              <img src="${imgSrc}" alt="${escapeHTML(vegName)}" onerror="(${imgOnError})(event)">
+            </div>
+            <span>${escapeHTML(vegName)}</span>
+          </div>
+          <div class="pc-body">
+            ${bodyHTML}
+          </div>
+          <div class="pc-footer">
+            <div><span class="label">Posted By:</span> ${escapeHTML(userName)}</div>
+            <div><span class="label">Time:</span> ${escapeHTML(when.time)} </div>
+            <div><span class="label">Date:</span> ${escapeHTML(when.date)}</div>
+          </div>
+        `;
+        card.addEventListener("click", (ev)=>{
+          if (ev.target && ev.target.closest('.next-link')) return;
+          openInRightPane(`details.html?id=${encodeURIComponent(x.id)}`);
+        });
+        card.addEventListener("keypress", (e)=>{ if(e.key==="Enter"||e.key===" ") { e.preventDefault(); card.click(); } });
+        listEl.appendChild(card);
+      }
+    }
+
+    // Delegate clicks on Next links (filter to that value)
+    listEl.addEventListener('click', (e)=>{
+      const link = e.target.closest('.next-link');
+      if(!link) return;
+      e.preventDefault();
+      const term = decodeURIComponent(link.dataset.next || "");
+      qEl.value = term;
+      sortEl.value = 'az';
+      applyFilter();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    function applyFilter(){
+      const term = qEl.value.trim().toLowerCase();
+      const sort = sortEl.value;
+      let arr = allItems.filter(x => getDisplayName(x).toLowerCase().includes(term));
+
+      arr.sort((a,b)=>{
+        const an = getDisplayName(a).toLowerCase();
+        const bn = getDisplayName(b).toLowerCase();
+        const ap = Number(a.Price); const bp = Number(b.Price);
+        switch (sort) {
+          case "lohi": return (isNaN(ap)?Infinity:ap) - (isNaN(bp)?Infinity:bp);
+          case "hilo": return (isNaN(bp)?-Infinity:bp) - (isNaN(ap)?-Infinity:ap);
+          case "za":   return bn.localeCompare(an);
+          case "az":
+          default:     return an.localeCompare(bn);
+        }
+      });
+
+      viewItems = arr;
+      render(viewItems);
+    }
+
+    // Optional ref resolvers
+    const commodityCache = {}, userCache = {};
+    async function resolveCommodity(refId){ if(!refId) return "—"; if(commodityCache[refId]) return commodityCache[refId];
+      try{ const snap = await getDoc(doc(db,"commodities",refId)); if(snap.exists()){ const name = snap.data().name || snap.data().title || refId; commodityCache[refId] = name; return name; } }catch(_){}
+      return refId;
+    }
+    async function resolveUser(refId){ if(!refId) return "—"; if(userCache[refId]) return userCache[refId];
+      try{ const snap = await getDoc(doc(db,"users",refId)); if(snap.exists()){ const d=snap.data(); const name = d.name || d.username || d.email || refId; userCache[refId] = name; return name; } }catch(_){}
+      return refId;
+    }
+
+    async function getAllFrom(name){ const arr=[]; const snap = await getDocs(collection(db,name)); snap.forEach(d=>arr.push({ id:d.id, ...d.data() })); return arr; }
+
+    async function loadListings(){
+      let items = [];
+      let tried = [];
+      try { items = await getAllFrom("CommodityListings"); tried.push("CommodityListings"); } catch (e) { console.warn(e); }
+      if (items.length === 0) {
+        try { const alt = await getAllFrom("commodityListings"); tried.push("commodityListings"); items = alt; } catch (e) { console.warn(e); }
+      }
+      if (items.length === 0) {
+        emptyEl.style.display="block";
+        hintEl.textContent = `No documents in ${tried.join(" or ")}. Check Firestore.`;
+        countEl.textContent = "0 items";
+        return;
+      }
+      await Promise.all(items.map(async x=>{
+        if (x.commodityRef) x._resolvedCommodity = await resolveCommodity(x.commodityRef);
+        if (x.userRef || x.PostedBy) x._resolvedUser = x.PostedBy || await resolveUser(x.userRef);
+      }));
+      allItems = items;
+      viewItems = items.slice();
+      render(viewItems);
+    }
+
+    // Load data right away (no auth gates here; the shell handles auth)
+    loadListings().catch(err=>{
+      console.error(err);
+      countEl.textContent = "Failed to load.";
+      emptyEl.style.display="block";
+      hintEl.textContent = "Could not query Firestore.";
+    });
+
+    /* ===== Display controls wired to CSS variables (session-persistent) ===== */
+    const zoomRange = document.getElementById('zoomRange');
+    const sizeRange = document.getElementById('sizeRange');
+
+    const KEY_ZOOM = 'market:zoom';
+    const KEY_CARD = 'market:cardmin';
+
+    function applyZoom(v){ document.documentElement.style.setProperty('--ui-zoom', v); }
+    function applyCardMin(px){ document.documentElement.style.setProperty('--card-min', px + 'px'); }
+
+    // Restore session prefs
+    const savedZoom = sessionStorage.getItem(KEY_ZOOM);
+    const savedCard = sessionStorage.getItem(KEY_CARD);
+    if (savedZoom) { zoomRange.value = savedZoom; applyZoom(savedZoom); }
+    if (savedCard) { sizeRange.value = savedCard; applyCardMin(savedCard); }
+
+    zoomRange.addEventListener('input', e => {
+      const v = e.target.value;
+      applyZoom(v);
+      sessionStorage.setItem(KEY_ZOOM, v);
+    });
+
+    sizeRange.addEventListener('input', e => {
+      const v = e.target.value;
+      applyCardMin(v);
+      sessionStorage.setItem(KEY_CARD, v);
+    });
+  </script>
+</body>
+</html>

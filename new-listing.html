@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Post Your Listing</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root{ 
+      --ink:#0f172a; 
+      --muted:#6b7280;
+      --accent:#006a4e; /* Bottle green */
+    }
+    body{
+      margin:0; font-family:system-ui, Arial, sans-serif;
+      background:#f8fafc; color:var(--ink);
+    }
+    .wrap{
+      max-width:720px; margin:32px auto; padding:16px;
+    }
+    h1{ margin:0 0 16px }
+    form{
+      background:#fff; border:1px solid #e5e7eb; border-radius:14px; padding:18px;
+      box-shadow:0 10px 26px rgba(0,0,0,.08);
+    }
+    .field{ margin-bottom:14px }
+    label{ display:block; font-weight:700; margin:6px 0 6px }
+    input, select{
+      width:100%; padding:5px; /* Updated padding */
+      border:1px solid #cbd5e1; border-radius:10px; font:inherit; outline:none;
+      background:#fff;
+    }
+    .readonly{
+      color:var(--muted); background:#f3f4f6;
+    }
+    .hint{ color:var(--muted); font-size:.9rem }
+    .actions{ display:flex; gap:10px; margin-top:12px }
+    .btn{
+      padding:10px 16px; border:0; border-radius:10px; font-weight:700; cursor:pointer;
+    }
+    .primary{
+      background:var(--accent); color:#fff;
+    }
+    .primary:hover{
+      background:#005940; /* Darker green */
+    }
+    .primary:disabled{
+      background:#9ca3af; cursor:not-allowed;
+    }
+    .ghost{
+      background:#fff; color:var(--accent); border:2px solid var(--accent);
+    }
+    .ghost:hover{
+      background:#e6f2ef;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Post Your Listing</h1>
+
+    <form id="listingForm">
+      <div class="field">
+        <label for="vegetables">Vegetable</label>
+        <select id="vegetables" required>
+          <option value="">Select…</option>
+          <option>Banana</option>
+          <option>Bora</option>
+          <option>Karilla</option>
+          <option>Plantain</option>
+          <option>Pumpkin</option>
+          <option>Potatoes</option>
+          <option>Tomatoes</option>
+          <option>Rice</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="postedBy">Posted By:</label>
+        <input id="postedBy" required placeholder="Your name" />
+      </div>
+
+      <div class="field">
+        <label for="price">Price(GUY)$:</label>
+        <input id="price" type="number" step="0.01" min="0" required placeholder="0.00" />
+      </div>
+
+      <div class="field">
+        <label for="quantity">Quantity:</label>
+        <input id="quantity" type="number" step="1" min="0" required placeholder="0" />
+      </div>
+
+      <div class="field">
+        <label for="unit">Unit:</label>
+        <select id="unit" required>
+          <option value="">Select…</option>
+          <option>Bags</option>
+          <option>KG</option>
+          <option>Tons</option>
+          <option>Crates</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="region">Location:</label>
+        <select id="region" required></select>
+      </div>
+
+      <div class="field">
+        <label for="status">Status:</label>
+        <select id="status" required>
+          <option value="">Select…</option>
+          <option value="Available">Available</option>
+          <option value="Unavailable">Unavailable</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="userEmail">Email Address</label>
+        <input id="userEmail" class="readonly" readonly placeholder="Loading your login email…" />
+      </div>
+
+      <div class="actions">
+        <button type="submit" id="saveBtn" class="btn primary" disabled>Save</button>
+        <button type="button" id="cancelBtn" class="btn ghost">Cancel</button>
+      </div>
+      <p id="msg" class="hint" role="status"></p>
+    </form>
+  </div>
+
+  <script type="module">
+    const dbg = document.createElement('pre');
+    dbg.id = 'debug';
+    dbg.style.cssText = 'white-space:pre-wrap;background:#111;color:#fff;padding:8px;border-radius:10px;display:none;';
+    document.body.prepend(dbg);
+    const showErr = (e)=>{ dbg.style.display='block'; dbg.textContent += `\n[ERROR] ${e?.message||e}`; };
+    window.addEventListener('error', (e)=> showErr(e.error||e));
+    window.addEventListener('unhandledrejection', (e)=> showErr(e.reason||e));
+
+    try { window.parent.sessionStorage.setItem('iframe:last', 'new-listing.html'); } catch {}
+
+    import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA41d1Gg3t5CSQ1zUp600Wu3Us0_y38dDY",
+      authDomain: "maisguyana-e4eed.firebaseapp.com",
+      databaseURL: "https://maisguyana-e4eed.firebaseio.com",
+      projectId: "maisguyana-e4eed",
+      storageBucket: "maisguyana-e4eed.firebasestorage.app",
+      messagingSenderId: "205024373259",
+      appId: "1:205024373259:web:4a68c0971488f90773750e"
+    };
+
+    let app, db, auth;
+    try{
+      app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+      db  = getFirestore(app);
+      auth = getAuth(app);
+    }catch(e){ showErr(e); }
+
+    const $ = (id)=>document.getElementById(id);
+    const form = $("listingForm");
+    const msg  = $("msg");
+    const saveBtn = $("saveBtn");
+
+    for(let i=1;i<=10;i++){
+      const opt = document.createElement("option");
+      opt.value = String(i);
+      opt.textContent = `Region ${i}`;
+      $("region").appendChild(opt);
+    }
+
+    let loginEmail = "";
+    try{
+      onAuthStateChanged(auth, (user) => {
+        if(user && user.email){
+          loginEmail = user.email;
+          $("userEmail").value = loginEmail;
+          saveBtn.disabled = false;
+        } else {
+          $("userEmail").placeholder = "Not signed in";
+        }
+      });
+    }catch(e){ showErr(e); }
+
+    const IFRAME_KEY = 'iframe:last';
+    function openInRightPane(url){
+      try{
+        const parentDoc = window.parent?.document;
+        if (parentDoc){
+          const iframe = parentDoc.querySelector('iframe[name="contentFrame"], #content, #rightFrame, #mainFrame, #contentFrame');
+          if (iframe){
+            try { window.parent.sessionStorage.setItem(IFRAME_KEY, url); } catch {}
+            iframe.src = url;
+            return true;
+          }
+        }
+      }catch(e){}
+      return false;
+    }
+
+    function redirectToMarketplace(){
+      const url = 'marketplace.html';
+      try { window.parent.sessionStorage.setItem(IFRAME_KEY, url); } catch {}
+      if (!openInRightPane(url)){
+        window.location.href = url;
+      }
+    }
+
+    $("cancelBtn").addEventListener('click', redirectToMarketplace);
+
+    form.addEventListener("submit", async (e)=>{
+      e.preventDefault();
+      msg.textContent = "Saving…";
+
+      const data = {
+        Vegetables: $("vegetables").value,
+        PostedBy: $("postedBy").value.trim(),
+        Price: Number($("price").value),
+        Quantity: Number($("quantity").value),
+        Unit: $("unit").value,
+        Region: Number($("region").value),
+        Status: $("status").value,
+        "Email Address": loginEmail || null,
+        Time: serverTimestamp()
+      };
+
+      try{
+        await addDoc(collection(db,"CommodityListings"), data);
+        msg.textContent = "Saved!";
+        setTimeout(redirectToMarketplace, 400);
+      }catch(err){
+        console.error(err); showErr(err);
+        msg.textContent = "Failed to save.";
+      }
+    });
+  </script>
+</body>
+</html>

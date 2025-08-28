@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Listing Details</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    html,body{ margin:0; font-family:system-ui, Arial, sans-serif; background:#f7f7f9; color:#111; }
+    .wrap{ max-width:980px; margin:0 auto; padding:20px; }
+    h1{ margin:.2em 0 .5em }
+    .card{ background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:16px; box-shadow:0 6px 18px rgba(0,0,0,.06); }
+    .kv{ display:grid; grid-template-columns: 220px 1fr; gap:10px; padding:6px 0; }
+    .k{ color:#6b7280; }
+    .v{ font-weight:600; word-break:break-word; }
+    pre{ background:#0b1020; color:#e5e7eb; padding:12px; border-radius:8px; overflow:auto; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1 id="title">Details</h1>
+
+    <div id="fields" class="card" style="margin-bottom:16px;"></div>
+
+    <!-- Owner Contact Info -->
+    <div id="ownerCard" class="card" style="margin-top:16px; display:none;">
+      <h2 style="margin:.2em 0 .4em">Owner</h2>
+      <div class="kv"><div class="k">Name</div><div class="v" id="oName">—</div></div>
+      <div class="kv"><div class="k">Email</div><div class="v" id="oEmail">—</div></div>
+      <div class="kv"><div class="k">Telephone</div><div class="v" id="oTel">—</div></div>
+      <div class="kv"><div class="k">Transportation</div><div class="v" id="oTrans">—</div></div>
+    </div>
+
+    <!-- Raw JSON (optional for debugging) -->
+    <div class="card" style="margin-top:16px;">
+      <h3 style="margin:.2em 0 .4em">Raw Document</h3>
+      <pre id="raw">Loading…</pre>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import {
+      getFirestore, doc, getDoc, collection, query, where, limit, getDocs
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA41d1Gg3t5CSQ1zUp600Wu3Us0_y38dDY",
+      authDomain: "maisguyana-e4eed.firebaseapp.com",
+      databaseURL: "https://maisguyana-e4eed.firebaseio.com",
+      projectId: "maisguyana-e4eed",
+      storageBucket: "maisguyana-e4eed.firebasestorage.app",
+      messagingSenderId: "205024373259",
+      appId: "1:205024373259:web:4a68c0971488f90773750e"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db  = getFirestore(app);
+
+    const params = new URLSearchParams(location.search);
+    const coll = params.get("c") || "CommodityListings";
+    const id   = params.get("id");
+
+    const $ = (s)=>document.querySelector(s);
+    const titleEl = $("#title");
+    const fieldsEl = $("#fields");
+    const rawEl = $("#raw");
+
+    function addRow(k, v){
+      const row = document.createElement("div");
+      row.className = "kv";
+      const K = document.createElement("div"); K.className = "k"; K.textContent = k;
+      const V = document.createElement("div"); V.className = "v"; V.textContent = (v==null?"—":String(v));
+      row.append(K, V);
+      fieldsEl.appendChild(row);
+    }
+
+    async function resolveOwnerAndRender(listing){
+      let userDocId = listing.ownerUserDocId || listing.userRef || listing.PostedById || null;
+
+      if (!userDocId && listing.ownerUID){
+        const q = query(collection(db, "users"), where("AuthUID","==", listing.ownerUID), limit(1));
+        const qs = await getDocs(q);
+        if (!qs.empty) userDocId = qs.docs[0].id;
+      }
+
+      // If still no id, try denormalized fields and bail
+      if (!userDocId){
+        if (listing.ownerName || listing.ownerEmail || listing.ownerTelephone || listing.ownerTransportation){
+          $("#oName").textContent  = listing.ownerName || "—";
+          $("#oEmail").textContent = listing.ownerEmail || "—";
+          $("#oTel").textContent   = listing.ownerTelephone || "—";
+          $("#oTrans").textContent = Array.isArray(listing.ownerTransportation) && listing.ownerTransportation.length
+              ? listing.ownerTransportation.join(", ") : "—";
+          $("#ownerCard").style.display = "";
+        }
+        return;
+      }
+
+      const userSnap = await getDoc(doc(db, "users", userDocId));
+      if (!userSnap.exists()) return;
+
+      const u = userSnap.data();
+      const fullName = `${u.FName || ""} ${u.LName || ""}`.trim() || (u.name || "—");
+      $("#oName").textContent  = fullName;
+      $("#oEmail").textContent = u.Email || "—";
+      $("#oTel").textContent   = u.Telephone || "—";
+      $("#oTrans").textContent = Array.isArray(u.Transportation) && u.Transportation.length
+        ? u.Transportation.join(", ") : "—";
+      $("#ownerCard").style.display = "";
+    }
+
+    async function load(){
+      if (!id){ titleEl.textContent = "Missing id"; return; }
+      const snap = await getDoc(doc(db, coll, id));
+      if (!snap.exists()){ titleEl.textContent = "Not found"; return; }
+
+      const data = snap.data();
+      titleEl.textContent = data.Vegetables || data.Vegetable || data.Name || "Listing";
+      fieldsEl.innerHTML = "";
+      Object.entries(data).forEach(([k,v])=> addRow(k, (typeof v==="object" ? JSON.stringify(v) : v)));
+      rawEl.textContent = JSON.stringify({id:snap.id, ...data}, null, 2);
+
+      await resolveOwnerAndRender(data);
+    }
+    load();
+  </script>
+</body>
+</html>

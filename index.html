@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Login | MAIS Guyana</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    /* 80% transparent card background (0.2 opacity) */
+    :root { --card-bg: rgba(255,255,255,0.2); --radius: 16px; --gap: 14px; }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: system-ui, Arial, sans-serif;
+      /* Desktop / default: keep your original behavior */
+      background: url('./Image/background.png') center / cover no-repeat fixed;
+      background-color: #0b1220; /* fallback fill behind image */
+    }
+
+    /* On mobile, show the entire image (toucan + map) without cropping */
+    @media (max-width: 768px) {
+      html, body {
+        background-image: url('./Image/background.png');
+        background-repeat: no-repeat;
+        background-position: center top;   /* keep key subjects in view */
+        background-size: contain;          /* scale to fit whole image */
+        background-attachment: scroll;     /* avoid mobile jank from fixed */
+        background-color: #0b1220;         /* fill around contained image */
+      }
+    }
+
+    .overlay {
+      min-height: 100%;
+      backdrop-filter: saturate(120%) blur(0px);
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .card {
+      width: min(420px, 92vw);
+      background: var(--card-bg);          /* now 80% transparent */
+      border-radius: var(--radius);
+      box-shadow: 0 10px 30px rgba(0,0,0,.15);
+      padding: 22px;
+    }
+
+    h1 { margin: 0 0 4px; font-size: 1.35rem; }
+    p.sub { margin: 0 0 18px; color: #333; font-size: .95rem; }
+    label { display: block; font-size: .9rem; margin: 12px 0 6px; }
+
+    input {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #bbb;
+      border-radius: 12px;
+      font-size: 1rem;
+      box-sizing: border-box;
+    }
+
+    .row { display: flex; gap: var(--gap); margin-top: 16px; }
+    button {
+      flex: 1;
+      padding: 12px 14px;
+      border: 0;
+      border-radius: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .primary { background: #0d6efd; color: white; }
+    .ghost   { background: white; border: 1px solid #0d6efd; color: #0d6efd; }
+
+    .msg { margin-top: 10px; min-height: 1.2em; font-size: .9rem; color: #b00020; }
+
+    @media (max-width: 420px) {
+      .row { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <div class="overlay">
+    <div class="card" role="form" aria-labelledby="title">
+      <h1 id="title">Welcome</h1>
+      <p class="sub"><b>(Sign in to continue.)</b></p>
+
+      <label for="email"><b>Username (Email)</b></label>
+      <input id="email" type="email" autocomplete="username" placeholder="you@example.com" required />
+
+      <label for="password"><b>Password</b></label>
+      <input id="password" type="password" autocomplete="current-password" placeholder="••••••••" required />
+
+      <div class="row">
+        <button id="loginBtn" class="primary">Log In</button>
+        <button id="signupBtn" class="ghost" type="button">Sign Up</button>
+      </div>
+
+      <div class="msg" id="message" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <!-- Firebase Auth (unchanged functionality) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import {
+      getAuth,
+      setPersistence,
+      browserLocalPersistence,
+      onAuthStateChanged,
+      signInWithEmailAndPassword
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA41d1Gg3t5CSQ1zUp600Wu3Us0_y38dDY",
+      authDomain: "maisguyana-e4eed.firebaseapp.com",
+      databaseURL: "https://maisguyana-e4eed.firebaseio.com",
+      projectId: "maisguyana-e4eed",
+      storageBucket: "maisguyana-e4eed.firebasestorage.app",
+      messagingSenderId: "205024373259",
+      appId: "1:205024373259:web:4a68c0971488f90773750e"
+    };
+
+    const app  = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    await setPersistence(auth, browserLocalPersistence);
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) window.location.href = "iframe.html";
+    });
+
+    const $ = (s) => document.querySelector(s);
+    const msg = $("#message");
+    const setMsg = (t) => (msg.textContent = t || "");
+
+    document.getElementById("signupBtn").addEventListener("click", () => {
+      window.location.href = "Signup.html";
+    });
+
+    document.getElementById("loginBtn").addEventListener("click", async () => {
+      setMsg("");
+      const email = $("#email").value.trim();
+      const password = $("#password").value;
+      if (!email || !password) { setMsg("Please enter email and password."); return; }
+
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+        window.location.href = "iframe.html";
+      } catch (error) {
+        console.error("Login failed:", error);
+        if (error?.code === "auth/user-not-found") {
+          window.location.href = "Signup.html";
+        } else if (error?.code === "auth/wrong-password") {
+          setMsg("Incorrect password. Please try again.");
+        } else {
+          setMsg(error.message || "Sign-in failed. Please try again.");
+        }
+      }
+    });
+  </script>
+</body>
+</html>

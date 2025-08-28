@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Community Forum | Create Post</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --bg:#f6f8fb;
+      --card:#fff;
+      --ink:#0f172a;
+      --muted:#6b7280;
+      --accent:#006a4e; /* Bottle green */
+      --radius:16px;
+    }
+    html,body {
+      margin:0;
+      font-family: system-ui, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    .wrap { max-width: 880px; margin: 24px auto; padding: 16px; }
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: 0 10px 30px rgba(0,0,0,.06);
+      padding: 20px;
+    }
+    h1 { margin: 0 0 4px; font-size: 1.35rem; }
+    p.sub { margin: 0 0 18px; color: var(--muted); }
+    label { display:block; margin:14px 0 6px; font-weight:600; }
+    input[type="text"], textarea {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      font-size: 1rem;
+      box-sizing: border-box;
+      background: #fff;
+    }
+    textarea { min-height: 140px; resize: vertical; }
+    .row { display:flex; gap:12px; margin-top:16px; flex-wrap: wrap; }
+    button {
+      appearance: none;
+      border: 0;
+      background: var(--accent);
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #005940; /* Darker bottle green on hover */
+    }
+    .ghost {
+      background:#fff;
+      color: var(--accent);
+      border:1px solid var(--accent);
+    }
+    .ghost:hover {
+      background:#e6f2ef; /* Light tint on hover */
+    }
+    .msg { min-height: 1.2em; color: #b00020; margin-top:10px; }
+    .ok { color: #0f766e; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Community Forum</h1>
+      <p class="sub">Create a new public post for everyone to see.</p>
+
+      <label for="title">Title <span style="font-weight:400;color:#9ca3af">(max 50 characters)</span></label>
+      <input id="title" type="text" maxlength="50" placeholder="Give your post a short title" required />
+
+      <label for="body">Your Post <span style="font-weight:400;color:#9ca3af">(max 600 characters)</span></label>
+      <textarea id="body" maxlength="600" placeholder="Write your message..." required></textarea>
+
+      <div class="row">
+        <button id="postBtn">Post to Forum</button>
+        <button class="ghost" id="viewAllBtn" type="button">All community posts</button>
+      </div>
+
+      <div id="message" class="msg" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import {
+      getAuth, onAuthStateChanged, setPersistence, browserLocalPersistence
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import {
+      getFirestore, collection, addDoc, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA41d1Gg3t5CSQ1zUp600Wu3Us0_y38dDY",
+      authDomain: "maisguyana-e4eed.firebaseapp.com",
+      databaseURL: "https://maisguyana-e4eed.firebaseio.com",
+      projectId: "maisguyana-e4eed",
+      storageBucket: "maisguyana-e4eed.firebasestorage.app",
+      messagingSenderId: "205024373259",
+      appId: "1:205024373259:web:4a68c0971488f90773750e"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db   = getFirestore(app);
+    await setPersistence(auth, browserLocalPersistence);
+
+    const $ = (s) => document.querySelector(s);
+    const msg = $("#message");
+
+    onAuthStateChanged(auth, (user) => {
+      if (!user) {
+        try { window.top.location.href = "index.html"; } catch {}
+      }
+    });
+
+    $("#postBtn").addEventListener("click", async () => {
+      msg.textContent = "";
+      const title = $("#title").value.trim();
+      const body  = $("#body").value.trim();
+
+      if (!title || !body) { msg.textContent = "Please complete both fields."; return; }
+      if (title.length > 50) { msg.textContent = "Title must be 50 characters or fewer."; return; }
+      if (body.length > 600) { msg.textContent = "Your Post must be 600 characters or fewer."; return; }
+
+      const user = auth.currentUser;
+      if (!user) { msg.textContent = "You must be signed in to post."; return; }
+
+      try {
+        await addDoc(collection(db, "forum_posts"), {
+          title,
+          body,
+          authorUid: user.uid,
+          authorEmail: user.email || null,
+          createdAt: serverTimestamp(),
+          commentsCount: 0
+        });
+        $("#title").value = "";
+        $("#body").value  = "";
+        msg.classList.add("ok");
+        msg.textContent = "Posted! Opening All community posts…";
+        setTimeout(() => {
+          try {
+            const frame = window.top?.document?.querySelector('.content-iframe');
+            if (frame) { frame.src = "all-posts.html"; return; }
+          } catch {}
+          window.location.href = "all-posts.html";
+        }, 700);
+      } catch (e) {
+        console.error(e);
+        msg.textContent = "Failed to post. Please try again.";
+      }
+    });
+
+    $("#viewAllBtn").addEventListener("click", () => {
+      try {
+        const frame = window.top?.document?.querySelector('.content-iframe');
+        if (frame) { frame.src = "all-posts.html"; return; }
+      } catch {}
+      window.location.href = "all-posts.html";
+    });
+  </script>
+</body>
+</html>

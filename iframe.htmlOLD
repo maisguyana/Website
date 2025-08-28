@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
+  />
+  <title>Responsive Frame System</title>
+
+  <!-- Main Styles -->
+  <style>
+    :root {
+      /* starting width of the left nav on desktop; updated live when dragging */
+      --nav-w: 240px;
+      --nav-w-min: 160px;
+      --nav-w-max: 420px;
+      --banner-h: 96px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body { height: 100%; }
+
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+      color: #fff;
+      background: #0c1117;
+    }
+
+    /* Header */
+    .banner {
+      background: #2c3e50;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      padding: 8px 12px;
+      height: var(--banner-h);
+    }
+    .banner h1 { font-size: clamp(16px, 2vw + 10px, 28px); font-weight: 700; }
+    .banner p  { font-size: clamp(12px, 1.3vw + 8px, 16px); opacity: .9; }
+
+    /* Split layout (desktop) */
+    .content-container {
+      position: relative;
+      display: grid;
+      grid-template-columns: var(--nav-w) 6px minmax(0, 1fr);
+      grid-template-rows: 1fr;
+      column-gap: 0;
+      row-gap: 0;
+      flex: 1;
+      min-height: 0; /* allow children to size correctly */
+    }
+
+    /* Left nav */
+    .nav-panel {
+      background: #2b3b4a;
+      overflow: auto;
+      padding: 16px 10px 20px;
+    }
+
+    .nav-button {
+      display: block;
+      width: 100%;
+      padding: 12px 14px;
+      margin: 0 auto 10px;
+      border: 0;
+      border-radius: 10px;
+      background: #000000;
+      color: #fff;
+      text-decoration: none;
+      text-align: center;
+      cursor: pointer;
+      transition: transform .08s ease, background .15s ease, box-shadow .15s ease;
+      box-shadow: 0 1px 0 rgba(0,0,0,.2) inset, 0 0 0 rgba(0,0,0,0);
+      font-size: clamp(13px, 1.1vw + 8px, 16px);
+    }
+    .nav-button:hover { background: #3a4a5d; transform: translateY(-1px); }
+    .nav-button.active { outline: 2px solid rgba(255,255,255,.22); background: #3d566e; }
+
+    /* Draggable divider (desktop only) */
+    .resizer {
+      background: linear-gradient(180deg, #2b3b4a 0%, #2b3b4a 100%);
+      cursor: col-resize;
+      position: relative;
+    }
+    .resizer::after { /* small handle hint */
+      content: "";
+      position: absolute;
+      inset: calc(50% - 16px) 0 auto 0;
+      height: 32px;
+      width: 6px;
+      background:
+        radial-gradient(circle at 50% 40%, rgba(255,255,255,.25) 1px, transparent 2px) 50% 8px/6px 8px repeat-y;
+      opacity: .5;
+    }
+
+    /* Right pane */
+    .iframe-container {
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      background: #f5f6f7;
+    }
+    .content-iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+    }
+
+    /* Mobile / small screens: stack vertically; nav becomes a row */
+    @media (max-width: 900px) {
+      .content-container {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
+      }
+      .resizer { display: none; } /* no dragging on stacked layout */
+      .nav-panel {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        padding: 10px;
+        position: sticky;
+        top: 0;
+        z-index: 5;
+      }
+      .nav-button { margin: 0; }
+    }
+
+    /* Extra-safe heights on iOS Safari and similar */
+    .iframe-container,
+    .content-iframe {
+      block-size: 100%;
+    }
+  </style>
+
+  <!-- Optional: glass button theme if you use it elsewhere -->
+  <link rel="stylesheet" href="./assets/css/glass-buttons.css" />
+</head>
+
+<body>
+  <header class="banner">
+    <div>
+      <h1>Welcome to Guyana's Market Access Information System!</h1>
+      <p>We are the 'breadbasket' of the Caribbean.</p>
+      <p>Connect, grow, and thrive in your agricultural community.</p>
+    </div>
+  </header>
+
+  <!-- Split pane -->
+  <main class="content-container">
+    <nav class="nav-panel" id="navPanel">
+      <a href="home.html"        class="nav-button" target="contentFrame">Dashboard</a>
+      <a href="marketplace.html" class="nav-button" target="contentFrame">Marketplace</a>
+      <a href="logistics.html"   class="nav-button" target="contentFrame">Logistics</a>
+      <a href="profile.html"     class="nav-button" target="contentFrame">My Profile</a>
+      <a href="forum.html"       class="nav-button" target="contentFrame">Community Forum</a>
+      <!-- NEW: Message button that loads messages.html into the right iframe -->
+      <a href="messages.html"    class="nav-button" target="contentFrame">Message</a>
+      <button id="signOutBtn"    class="nav-button" type="button">Sign Out</button>
+    </nav>
+
+    <div class="resizer" id="resizer" aria-label="Resize navigation panel" role="separator" aria-orientation="vertical"></div>
+
+    <section class="iframe-container">
+      <iframe name="contentFrame" class="content-iframe" src="home.html"></iframe>
+    </section>
+  </main>
+
+  <script type="module">
+    // === Basic routing: left-nav -> right iframe (persists last page this session) ===
+    const iframe = document.querySelector('.content-iframe');
+    const nav    = document.getElementById('navPanel');
+    const KEY_LAST   = 'iframe:last';
+    const KEY_NAVW   = 'iframe:navw';
+    const defaultPage = 'home.html';
+
+    // Restore last page (session) and nav width (session)
+    const savedPage = sessionStorage.getItem(KEY_LAST);
+    iframe.src = savedPage || defaultPage;
+
+    const savedW = sessionStorage.getItem(KEY_NAVW);
+    if (savedW) document.documentElement.style.setProperty('--nav-w', savedW);
+
+    function loadIntoIframe(href) {
+      sessionStorage.setItem(KEY_LAST, href);
+
+      // If different page, just set src; if same, try a hard reload
+      const current = new URL(iframe.src, location.href);
+      const target  = new URL(href, location.href);
+
+      if (current.pathname !== target.pathname || current.search !== target.search) {
+        iframe.src = href;
+        return;
+      }
+      try {
+        iframe.contentWindow.location.reload();
+      } catch {
+        const bust = (href.includes('?') ? '&' : '?') + '_=' + Date.now();
+        iframe.src = href + bust;
+      }
+    }
+
+    nav.addEventListener('click', (e) => {
+      const el = e.target.closest('.nav-button');
+      if (!el) return;
+      const href = el.getAttribute('href') || el.dataset.href;
+      if (!href) return; // e.g., Sign Out has no href
+      e.preventDefault();
+
+      // active state
+      nav.querySelectorAll('.nav-button').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+
+      loadIntoIframe(href);
+    });
+
+    // Set initial active item
+    const initial = nav.querySelector(`.nav-button[href="${savedPage || defaultPage}"]`);
+    if (initial) initial.classList.add('active');
+
+    // === Desktop draggable resizer for nav width ===
+    const resizer = document.getElementById('resizer');
+    const root    = document.documentElement;
+    let dragging  = false;
+
+    const clamp = (val, min, max) => Math.min(Math.max(val, min), max);
+
+    function pxToNum(px) {
+      return Number(String(px).replace('px', '')) || 0;
+    }
+
+    function startDrag(ev) {
+      // ignore drag on small screens (stacked layout)
+      if (window.matchMedia('(max-width: 900px)').matches) return;
+      dragging = true;
+      document.body.style.userSelect = 'none';
+    }
+    function onDrag(ev) {
+      if (!dragging) return;
+      const x = ev.touches ? ev.touches[0].clientX : ev.clientX;
+      const min = pxToNum(getComputedStyle(root).getPropertyValue('--nav-w-min'));
+      const max = pxToNum(getComputedStyle(root).getPropertyValue('--nav-w-max'));
+      const w   = clamp(x, min, max);
+      root.style.setProperty('--nav-w', `${w}px`);
+      sessionStorage.setItem(KEY_NAVW, `${w}px`);
+    }
+    function endDrag() {
+      if (!dragging) return;
+      dragging = false;
+      document.body.style.userSelect = '';
+    }
+
+    resizer.addEventListener('mousedown', startDrag);
+    window.addEventListener('mousemove', onDrag);
+    window.addEventListener('mouseup', endDrag);
+
+    // Touch support
+    resizer.addEventListener('touchstart', startDrag, { passive: true });
+    window.addEventListener('touchmove', onDrag, { passive: false });
+    window.addEventListener('touchend', endDrag);
+
+    // Clear drag if layout switches to mobile
+    const mq = window.matchMedia('(max-width: 900px)');
+    mq.addEventListener('change', () => { if (mq.matches) endDrag(); });
+
+    // === Firebase Auth guard + Sign Out ===
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import {
+      getAuth, setPersistence, browserLocalPersistence, onAuthStateChanged, signOut
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA41d1Gg3t5CSQ1zUp600Wu3Us0_y38dDY",
+      authDomain: "maisguyana-e4eed.firebaseapp.com",
+      databaseURL: "https://maisguyana-e4eed.firebaseio.com",
+      projectId: "maisguyana-e4eed",
+      storageBucket: "maisguyana-e4eed.firebasestorage.app",
+      messagingSenderId: "205024373259",
+      appId: "1:205024373259:web:4a68c0971488f90773750e"
+    };
+
+    const app  = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    await setPersistence(auth, browserLocalPersistence);
+
+    onAuthStateChanged(auth, (user) => {
+      if (!user) window.location.href = "index.html";
+    });
+
+    document.getElementById('signOutBtn')?.addEventListener('click', async () => {
+      try {
+        await signOut(auth);
+        sessionStorage.removeItem(KEY_LAST);
+        sessionStorage.removeItem(KEY_NAVW);
+        window.location.href = "index.html";
+      } catch (e) {
+        console.error('Sign out failed:', e);
+        alert('Sign out failed. Please try again.');
+      }
+    });
+  </script>
+</body>
+</html>

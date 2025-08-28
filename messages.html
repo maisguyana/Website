@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Messages | MAIS Guyana</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root{ --bottle:#006a4e; --ink:#0f172a; --muted:#475569; --bg:#f6f8fb; }
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,Arial,sans-serif}
+  .wrap{ max-width:1120px; margin:24px auto; padding:16px; }
+  h1{ margin:6px 0 14px 0; }
+  .tabs{ display:flex; gap:8px; margin-bottom:12px; }
+  .tab{ padding:10px 14px; border-radius:10px; cursor:pointer; border:1px solid #cbd5e1; background:#fff; font-weight:700; }
+  .tab.active{ background:linear-gradient(135deg,rgba(0,106,78,.95),rgba(0,106,78,.75)); color:#fff; border-color:transparent; }
+
+  /* Card list (kept) */
+  .list{ display:grid; gap:10px; }
+  .msg{
+    background:#fff; border:1px solid #e5e7eb; border-radius:12px; box-shadow:0 6px 16px rgba(0,0,0,.06);
+    padding:12px 14px; display:grid; grid-template-columns: 1fr auto; gap:10px; cursor:pointer;
+  }
+  .msg h3{ margin:0 0 4px 0; font-size:1rem; }
+  .muted{ color:#64748b; font-size:.9rem; }
+  .actions{ display:flex; gap:8px; align-items:center; }
+  .btn{ border:0; border-radius:10px; padding:8px 12px; font-weight:800; cursor:pointer; }
+  .btn-bottle{
+    background:linear-gradient(135deg,rgba(0,106,78,.95),rgba(0,106,78,.75)); color:#fff;
+    box-shadow:0 6px 16px rgba(0,0,0,.18);
+  }
+  .btn-ghost{ background:#f1f5f9; color:#111; border:1px solid #cbd5e1; }
+  .empty{ color:#64748b; text-align:center; padding:18px 0; }
+
+  /* Tables (kept) */
+  .table-wrap{ margin-top:22px; display:grid; gap:22px; }
+  .table-card{
+    background:#fff; border:1px solid #e5e7eb; border-radius:12px; box-shadow:0 8px 22px rgba(0,0,0,.06);
+    overflow:hidden;
+  }
+  .table-head{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:12px 14px; border-bottom:1px solid #e5e7eb; background:#f8fafc;
+  }
+  .table-head h2{ margin:0; font-size:1rem; }
+  .table-actions{ display:flex; gap:12px; align-items:center; }
+  .grid-table{ width:100%; border-collapse: collapse; table-layout: fixed; }
+  .grid-table th, .grid-table td{
+    padding:10px 12px; border-bottom:1px solid #eef2f7; vertical-align: top; word-wrap: break-word;
+  }
+  .grid-table th{ text-align:left; font-size:.9rem; color:#334155; background:#fafafa; }
+  .grid-table tbody tr{ cursor:pointer; }
+  .grid-table tbody tr:hover{ background:#f9fbfd; }
+  .who-col{ width: 28%; }
+  .msg-col{ width: 52%; }
+  .when-col{ width: 20%; white-space:nowrap; }
+  .check-col{ width: 40px; cursor:default; }
+
+  /* Show/hide per tab */
+  .hidden{ display:none !important; }
+
+  @media (max-width:720px){ .msg{ grid-template-columns: 1fr; } }
+
+  /* Read + reply modal */
+  dialog.modal{
+    border:2px solid #111; border-radius:16px; padding:0; width:min(720px, 96vw);
+    box-shadow:0 24px 60px rgba(0,0,0,.35); background:#fff;
+  }
+  .modal-header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 16px; border-bottom:2px solid #111; background:#f8fafc; font-weight:900;
+  }
+  .modal-body{ padding:16px; max-height:60vh; overflow:auto; }
+  .modal-footer{
+    padding:12px 16px; border-top:1px solid #e5e7eb; background:#f8fafc; display:grid; gap:8px;
+  }
+  .modal-close{ background:none; border:0; font-size:18px; cursor:pointer; line-height:1; padding:6px 10px; }
+  .reply-box{ width:100%; min-height:110px; border:1px solid #cbd5e1; border-radius:10px; padding:10px; font:inherit; }
+  .btn-row{ display:flex; gap:10px; justify-content:flex-end; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Messages</h1>
+    <div class="tabs">
+      <button id="inboxTab" class="tab active">Inbox</button>
+      <button id="sentTab" class="tab">Sent</button>
+      <a href="logistics.html" class="tab" style="text-decoration:none;">Back</a>
+    </div>
+
+    <!-- INBOX VIEW (card list + inbox table) -->
+    <section id="inboxView">
+      <section id="inboxList" class="list"></section>
+      <p id="inboxEmpty" class="empty" style="display:none">No messages.</p>
+
+      <section class="table-wrap">
+        <article class="table-card">
+          <div class="table-head">
+            <h2>Inbox (addressed to your email)</h2>
+            <div class="table-actions">
+              <label><input type="checkbox" id="inboxSelectAll"> Select all</label>
+              <button id="inboxDeleteBtn" class="btn btn-bottle">Delete Selected</button>
+            </div>
+          </div>
+          <div style="overflow:auto">
+            <table class="grid-table" id="inboxTable" aria-label="Inbox messages table">
+              <thead>
+                <tr>
+                  <th class="check-col"></th>
+                  <th class="who-col">From</th>
+                  <th class="msg-col">Message</th>
+                  <th class="when-col">When</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+    </section>
+
+    <!-- SENT VIEW (card list + sent table) -->
+    <section id="sentView" class="hidden">
+      <section id="sentList" class="list"></section>
+      <p id="sentEmpty" class="empty" style="display:none">No messages.</p>
+
+      <section class="table-wrap">
+        <article class="table-card">
+          <div class="table-head">
+            <h2>Sent (sent from your email)</h2>
+            <div class="table-actions">
+              <label><input type="checkbox" id="sentSelectAll"> Select all</label>
+              <button id="sentDeleteBtn" class="btn btn-bottle">Delete Selected</button>
+            </div>
+          </div>
+          <div style="overflow:auto">
+            <table class="grid-table" id="sentTable" aria-label="Sent messages table">
+              <thead>
+                <tr>
+                  <th class="check-col"></th>
+                  <th class="who-col">To</th>
+                  <th class="msg-col">Message</th>
+                  <th class="when-col">When</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+    </section>
+  </div>
+
+  <!-- Read + quick reply modal -->
+  <dialog id="readModal" class="modal">
+    <div class="modal-header">
+      <span id="readTitle">Message</span>
+      <button class="modal-close" id="readClose" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="muted" id="readMeta">—</div>
+      <div style="margin-top:10px; white-space:pre-wrap;" id="readBody"></div>
+    </div>
+    <div class="modal-footer">
+      <textarea id="replyText" class="reply-box" placeholder="Write a quick reply…"></textarea>
+      <div class="btn-row">
+        <button id="replySend" class="btn btn-bottle">Send Reply</button>
+      </div>
+    </div>
+  </dialog>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+  import {
+    getFirestore, collection, query, where, orderBy, onSnapshot, updateDoc, doc, arrayUnion,
+    addDoc, deleteDoc, serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyA41d1Gg3t5CSQ1zUp600Wu3Us0_y38dDY",
+    authDomain: "maisguyana-e4eed.firebaseapp.com",
+    databaseURL: "https://maisguyana-e4eed.firebaseio.com",
+    projectId: "maisguyana-e4eed",
+    storageBucket: "maisguyana-e4eed.firebasestorage.app",
+    messagingSenderId: "205024373259",
+    appId: "1:205024373259:web:4a68c0971488f90773750e"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db   = getFirestore(app);
+
+  /* Elements */
+  const inboxTab = document.getElementById('inboxTab');
+  const sentTab  = document.getElementById('sentTab');
+  const inboxView = document.getElementById('inboxView');
+  const sentView  = document.getElementById('sentView');
+
+  // Card lists
+  const inboxList = document.getElementById('inboxList');
+  const sentList  = document.getElementById('sentList');
+  const inboxEmpty = document.getElementById('inboxEmpty');
+  const sentEmpty  = document.getElementById('sentEmpty');
+
+  // Tables
+  const inboxTableBody = document.querySelector('#inboxTable tbody');
+  const sentTableBody  = document.querySelector('#sentTable tbody');
+  const inboxSelectAll = document.getElementById('inboxSelectAll');
+  const sentSelectAll  = document.getElementById('sentSelectAll');
+  const inboxDeleteBtn = document.getElementById('inboxDeleteBtn');
+  const sentDeleteBtn  = document.getElementById('sentDeleteBtn');
+
+  // Read / reply modal
+  const readModal = document.getElementById('readModal');
+  const readClose = document.getElementById('readClose');
+  const readTitle = document.getElementById('readTitle');
+  const readMeta  = document.getElementById('readMeta');
+  const readBody  = document.getElementById('readBody');
+  const replyText = document.getElementById('replyText');
+  const replySend = document.getElementById('replySend');
+
+  let me = null;
+
+  /* Live state */
+  let view = 'inbox';
+
+  // Snapshot unsubscribers (so we only load the active tab)
+  let unsubInboxCards = null, unsubInboxTable = null;
+  let unsubSentCards  = null, unsubSentTable  = null;
+
+  // Data stores
+  let inboxCards = [];      // recipientId == me.uid OR recipientEmail == me.email
+  let sentCards  = [];      // senderId == me.uid OR senderEmail == me.email
+  let inboxRows  = [];      // recipientEmail == me.email
+  let sentRows   = [];      // senderEmail == me.email
+
+  // Table selections
+  const selectedInbox = new Set();
+  const selectedSent  = new Set();
+
+  /* ---------- Utilities ---------- */
+  const escapeHTML = (s)=> (s??'').toString().replace(/[&<>"']/g, m=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+  const tsMs = (m)=> m?.createdAt?.toMillis ? m.createdAt.toMillis() : 0;
+  const fmtWhen = (createdAt)=> {
+    const d = createdAt?.toDate ? createdAt.toDate() : null;
+    return d ? d.toLocaleString() : '—';
+  };
+  const pack = (d)=> ({ id:d.id, ...d.data() });
+
+  function setActive(tab){
+    [inboxTab, sentTab].forEach(t=>t.classList.remove('active'));
+    tab.classList.add('active');
+  }
+  function showInbox(){ inboxView.classList.remove('hidden'); sentView.classList.add('hidden'); }
+  function showSent(){ sentView.classList.remove('hidden'); inboxView.classList.add('hidden'); }
+
+  /* ---------- Renderers ---------- */
+  function renderInboxCards(){
+    inboxList.innerHTML = "";
+    if (!inboxCards.length){ inboxEmpty.style.display='block'; return; }
+    inboxEmpty.style.display='none';
+    for(const m of inboxCards){
+      const who = m.senderEmail || m.senderId || '—';
+      const ts  = fmtWhen(m.createdAt);
+      const art = document.createElement('article');
+      art.className = 'msg';
+      art.dataset.id = m.id;
+      art.dataset.box = 'inbox';
+      art.innerHTML = `
+        <div>
+          <h3>From: ${escapeHTML(who)}</h3>
+          <div class="muted">${escapeHTML(ts)}</div>
+          <p style="margin:8px 0 0 0">${escapeHTML(m.body||'')}</p>
+        </div>
+        <div class="actions">
+          <button class="btn btn-ghost" data-softdel="${m.id}">Delete</button>
+        </div>
+      `;
+      inboxList.appendChild(art);
+    }
+  }
+  function renderSentCards(){
+    sentList.innerHTML = "";
+    if (!sentCards.length){ sentEmpty.style.display='block'; return; }
+    sentEmpty.style.display='none';
+    for(const m of sentCards){
+      const who = m.recipientEmail || m.recipientId || '—';
+      const ts  = fmtWhen(m.createdAt);
+      const art = document.createElement('article');
+      art.className = 'msg';
+      art.dataset.id = m.id;
+      art.dataset.box = 'sent';
+      art.innerHTML = `
+        <div>
+          <h3>To: ${escapeHTML(who)}</h3>
+          <div class="muted">${escapeHTML(ts)}</div>
+          <p style="margin:8px 0 0 0">${escapeHTML(m.body||'')}</p>
+        </div>
+        <div class="actions">
+          <button class="btn btn-ghost" data-softdel="${m.id}">Delete</button>
+        </div>
+      `;
+      sentList.appendChild(art);
+    }
+  }
+
+  function renderInboxTable(){
+    inboxTableBody.innerHTML = "";
+    selectedInbox.clear(); inboxSelectAll.checked=false; inboxSelectAll.indeterminate=false;
+    for(const m of inboxRows){
+      const tr = document.createElement('tr');
+      tr.dataset.id = m.id; tr.dataset.box = 'inbox';
+      tr.innerHTML = `
+        <td class="check-col" onclick="event.stopPropagation()"><input type="checkbox" class="row-check inbox" data-id="${m.id}"></td>
+        <td class="who-col">${escapeHTML(m.senderEmail || m.senderId || '—')}</td>
+        <td class="msg-col">${escapeHTML(m.body || '')}</td>
+        <td class="when-col">${escapeHTML(fmtWhen(m.createdAt))}</td>
+      `;
+      inboxTableBody.appendChild(tr);
+    }
+  }
+  function renderSentTable(){
+    sentTableBody.innerHTML = "";
+    selectedSent.clear(); sentSelectAll.checked=false; sentSelectAll.indeterminate=false;
+    for(const m of sentRows){
+      const tr = document.createElement('tr');
+      tr.dataset.id = m.id; tr.dataset.box = 'sent';
+      tr.innerHTML = `
+        <td class="check-col" onclick="event.stopPropagation()"><input type="checkbox" class="row-check sent" data-id="${m.id}"></td>
+        <td class="who-col">${escapeHTML(m.recipientEmail || m.recipientId || '—')}</td>
+        <td class="msg-col">${escapeHTML(m.body || '')}</td>
+        <td class="when-col">${escapeHTML(fmtWhen(m.createdAt))}</td>
+      `;
+      sentTableBody.appendChild(tr);
+    }
+  }
+
+  /* ---------- Soft delete button on cards (kept) ---------- */
+  function attachCardDeleteHandlers(listEl){
+    listEl.addEventListener('click', async (e)=>{
+      const btn = e.target.closest('[data-softdel]');
+      if (!btn) return;
+      const id = btn.dataset.softdel;
+      try{
+        await updateDoc(doc(db,'messages',id), { deletedFor: arrayUnion(me.uid) });
+      }catch(err){ console.error(err); alert('Failed to delete.'); }
+    });
+  }
+  attachCardDeleteHandlers(inboxList);
+  attachCardDeleteHandlers(sentList);
+
+  /* ---------- Selection + bulk delete to TrashedMessages (kept) ---------- */
+  inboxTableBody.addEventListener('change', (e)=>{
+    const cb = e.target.closest('.row-check.inbox'); if (!cb) return;
+    if (cb.checked) selectedInbox.add(cb.dataset.id); else selectedInbox.delete(cb.dataset.id);
+    inboxSelectAll.indeterminate = selectedInbox.size>0 && selectedInbox.size<inboxRows.length;
+    inboxSelectAll.checked = selectedInbox.size===inboxRows.length && inboxRows.length>0;
+  });
+  sentTableBody.addEventListener('change', (e)=>{
+    const cb = e.target.closest('.row-check.sent'); if (!cb) return;
+    if (cb.checked) selectedSent.add(cb.dataset.id); else selectedSent.delete(cb.dataset.id);
+    sentSelectAll.indeterminate = selectedSent.size>0 && selectedSent.size<sentRows.length;
+    sentSelectAll.checked = selectedSent.size===sentRows.length && sentRows.length>0;
+  });
+  inboxSelectAll.addEventListener('change', ()=>{
+    [...inboxTableBody.querySelectorAll('.row-check.inbox')].forEach(cb=>{ cb.checked = inboxSelectAll.checked; cb.dispatchEvent(new Event('change')); });
+  });
+  sentSelectAll.addEventListener('change', ()=>{
+    [...sentTableBody.querySelectorAll('.row-check.sent')].forEach(cb=>{ cb.checked = sentSelectAll.checked; cb.dispatchEvent(new Event('change')); });
+  });
+
+  async function trashAndDelete(ids, folder){
+    const source = folder==='inbox' ? inboxRows : sentRows;
+    const index = new Map(source.map(m => [m.id, m]));
+    let ok=0, fail=0;
+    for (const id of ids){
+      const m = index.get(id);
+      if (!m){ fail++; continue; }
+      try{
+        const clone = { ...m }; delete clone.id;
+        await addDoc(collection(db,'TrashedMessages'), {
+          ...clone,
+          _originalId: id,
+          _folder: folder,
+          _deletedBy: me.uid,
+          _deletedByEmail: me.email || null,
+          _deletedAt: serverTimestamp()
+        });
+        await deleteDoc(doc(db,'messages', id));
+        ok++;
+      }catch(err){ console.error(err); fail++; }
+    }
+    if (ok) alert(`${ok} message(s) deleted.`);
+    if (fail) alert(`${fail} message(s) failed to delete.`);
+  }
+  document.getElementById('inboxDeleteBtn').addEventListener('click', async ()=>{
+    if (!selectedInbox.size){ alert('Select at least one message.'); return; }
+    await trashAndDelete([...selectedInbox], 'inbox');
+  });
+  document.getElementById('sentDeleteBtn').addEventListener('click', async ()=>{
+    if (!selectedSent.size){ alert('Select at least one message.'); return; }
+    await trashAndDelete([...selectedSent], 'sent');
+  });
+
+  /* ---------- Click to open read + quick reply ---------- */
+  function openReader(msg, box){
+    // box = 'inbox' or 'sent'
+    const from = msg.senderEmail || msg.senderId || '—';
+    const to   = msg.recipientEmail || msg.recipientId || '—';
+    readTitle.textContent = (box==='inbox') ? `From: ${from}` : `To: ${to}`;
+    readMeta.textContent  = fmtWhen(msg.createdAt);
+    readBody.textContent  = msg.body || '';
+    replyText.value = '';
+    readModal.dataset.msgid = msg.id;
+    readModal.dataset.box   = box;
+    readModal.showModal();
+  }
+
+  // Card clicks
+  inboxList.addEventListener('click', (e)=>{
+    const card = e.target.closest('.msg'); if (!card) return;
+    const id = card.dataset.id;
+    const msg = inboxCards.find(m=>m.id===id);
+    if (msg) openReader(msg,'inbox');
+  });
+  sentList.addEventListener('click', (e)=>{
+    const card = e.target.closest('.msg'); if (!card) return;
+    const id = card.dataset.id;
+    const msg = sentCards.find(m=>m.id===id);
+    if (msg) openReader(msg,'sent');
+  });
+
+  // Table row clicks (ignore checkbox cell)
+  inboxTableBody.addEventListener('click', (e)=>{
+    if (e.target.closest('.check-col')) return; // ignore checkbox cell
+    const row = e.target.closest('tr'); if (!row) return;
+    const id = row.dataset.id;
+    const msg = inboxRows.find(m=>m.id===id);
+    if (msg) openReader(msg,'inbox');
+  });
+  sentTableBody.addEventListener('click', (e)=>{
+    if (e.target.closest('.check-col')) return;
+    const row = e.target.closest('tr'); if (!row) return;
+    const id = row.dataset.id;
+    const msg = sentRows.find(m=>m.id===id);
+    if (msg) openReader(msg,'sent');
+  });
+
+  readClose.addEventListener('click', ()=> readModal.close());
+
+  // Send quick reply
+  replySend.addEventListener('click', async ()=>{
+    const msgId = readModal.dataset.msgid;
+    const box   = readModal.dataset.box; // inbox or sent
+    const body  = (replyText.value||'').trim();
+    if (!body){ alert('Write a reply first.'); return; }
+    const base = (box==='inbox')
+      ? inboxCards.find(m=>m.id===msgId) || inboxRows.find(m=>m.id===msgId)
+      : sentCards.find(m=>m.id===msgId)  || sentRows.find(m=>m.id===msgId);
+    if (!base){ alert('Original message not found.'); return; }
+
+    // Determine reply target:
+    // If original is in Inbox, you’re replying to the sender.
+    // If original is in Sent, you’re replying to the original recipient.
+    const recipientId    = (box==='inbox') ? (base.senderId || null)      : (base.recipientId || null);
+    const recipientEmail = (box==='inbox') ? (base.senderEmail || null)   : (base.recipientEmail || null);
+
+    try{
+      await addDoc(collection(db,'messages'), {
+        senderId: me.uid,
+        senderEmail: me.email || null,
+        recipientId,
+        recipientEmail,   // always include email for compatibility
+        body,
+        createdAt: serverTimestamp(),
+        read: false,
+        deletedFor: [],
+        threadId: base.threadId || base.id,
+        replyToId: base.id
+      });
+      readModal.close();
+      alert('Reply sent.');
+    }catch(err){
+      console.error(err);
+      alert('Failed to send reply.');
+    }
+  });
+
+  /* ---------- Subscriptions: ONLY load active tab ---------- */
+  function stopInbox(){
+    if (unsubInboxCards){ unsubInboxCards(); unsubInboxCards=null; }
+    if (unsubInboxTable){ unsubInboxTable(); unsubInboxTable=null; }
+  }
+  function stopSent(){
+    if (unsubSentCards){ unsubSentCards(); unsubSentCards=null; }
+    if (unsubSentTable){ unsubSentTable(); unsubSentTable=null; }
+  }
+
+  function startInbox(){
+    stopSent(); // ensure only one side is live
+
+    // Cards: recipientId == me.uid OR recipientEmail == me.email
+    const qById   = query(collection(db,'messages'), where('recipientId','==', me.uid), orderBy('createdAt','desc'));
+    const qByMail = query(collection(db,'messages'), where('recipientEmail','==', me.email), orderBy('createdAt','desc'));
+
+    let byId=[], byMail=[];
+    const merge = ()=>{
+      const map = new Map();
+      [...byId, ...byMail].forEach(m => { if (!(m.deletedFor||[]).includes(me.uid)) map.set(m.id,m); });
+      inboxCards = Array.from(map.values()).sort((a,b)=> tsMs(b)-tsMs(a));
+      renderInboxCards();
+    };
+
+    const u1 = onSnapshot(qById,   qs => { byId   = qs.docs.map(pack);  merge(); });
+    const u2 = onSnapshot(qByMail, qs => { byMail = qs.docs.map(pack);  merge(); });
+    unsubInboxCards = ()=>{ u1(); u2(); };
+
+    // Table: recipientEmail == me.email (no orderBy to avoid index)
+    const qTbl = query(collection(db,'messages'), where('recipientEmail','==', me.email));
+    unsubInboxTable = onSnapshot(qTbl, qs=>{
+      inboxRows = qs.docs.map(pack).filter(m => !(m.deletedFor||[]).includes(me.uid));
+      inboxRows.sort((a,b)=> tsMs(b)-tsMs(a));
+      renderInboxTable();
+    });
+  }
+
+  function startSent(){
+    stopInbox();
+
+    // Cards: senderId == me.uid OR senderEmail == me.email
+    const qById   = query(collection(db,'messages'), where('senderId','==', me.uid), orderBy('createdAt','desc'));
+    const qByMail = query(collection(db,'messages'), where('senderEmail','==', me.email), orderBy('createdAt','desc'));
+
+    let byId=[], byMail=[];
+    const merge = ()=>{
+      const map = new Map();
+      [...byId, ...byMail].forEach(m => { if (!(m.deletedFor||[]).includes(me.uid)) map.set(m.id,m); });
+      sentCards = Array.from(map.values()).sort((a,b)=> tsMs(b)-tsMs(a));
+      renderSentCards();
+    };
+
+    const u1 = onSnapshot(qById,   qs => { byId   = qs.docs.map(pack);  merge(); });
+    const u2 = onSnapshot(qByMail, qs => { byMail = qs.docs.map(pack);  merge(); });
+    unsubSentCards = ()=>{ u1(); u2(); };
+
+    // Table: senderEmail == me.email (no orderBy)
+    const qTbl = query(collection(db,'messages'), where('senderEmail','==', me.email));
+    unsubSentTable = onSnapshot(qTbl, qs=>{
+      sentRows = qs.docs.map(pack).filter(m => !(m.deletedFor||[]).includes(me.uid));
+      sentRows.sort((a,b)=> tsMs(b)-tsMs(a));
+      renderSentTable();
+    });
+  }
+
+  /* ---------- Tab clicks: show/hide + (un)subscribe ---------- */
+  inboxTab.addEventListener('click', ()=>{
+    if (view==='inbox') return;
+    view='inbox'; setActive(inboxTab); showInbox(); startInbox();
+  });
+  sentTab.addEventListener('click', ()=>{
+    if (view==='sent') return;
+    view='sent'; setActive(sentTab); showSent(); startSent();
+  });
+
+  /* ---------- Auth + initial load (Inbox only) ---------- */
+  onAuthStateChanged(auth, (u)=>{
+    if (!u){ window.location.href="index.html"; return; }
+    me = u;
+    // Initial view is Inbox only; Sent will load when clicked.
+    showInbox();
+    startInbox();
+  });
+</script>
+</body>
+</html>
